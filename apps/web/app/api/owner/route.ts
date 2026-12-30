@@ -9,6 +9,7 @@ const routes = {
   profile:['GET','me/profile'], settings:['PATCH','me/profile'], activity:['GET','me/activity'],
   recipients:['GET','recipients?limit=100'], contact:['POST','recipients'],
   letters:['GET','letters?limit=100'], create:['POST','letters'], read:['GET','letters/:id'],
+  editContact:['PATCH','recipients/:id'], removeContact:['DELETE','recipients/:id'], discard:['DELETE','letters/:id'],
   save:['PATCH','letters/:id'], access:['PUT','letters/:id/access'],
   report:['POST','letters/:id/reports'],
   publish:['POST','letters/:id/publish'], revoke:['POST','letters/:id/revoke']
@@ -26,7 +27,8 @@ export async function POST(req: NextRequest) {
   const {id, version, key, data, after} = input;
   const action = input.action as keyof typeof routes;
   const [method, template] = routes[action];
-  if (template.includes(':id') && (typeof id !== 'string' || !uuid.test(id))) return reply(400);
+  const numeric = action==='editContact' || action==='removeContact';
+  if (template.includes(':id') && (numeric ? !Number.isSafeInteger(id) || id<1 : typeof id !== 'string' || !uuid.test(id))) return reply(400);
   let path = template.replace(':id', id);
   if (after !== undefined) {
     if (action === 'letters' ? !uuid.test(after) : action !== 'recipients' || !Number.isSafeInteger(after))
@@ -39,7 +41,7 @@ export async function POST(req: NextRequest) {
     if (!session) return reply(401);
     headers.set('Authorization', 'Bearer ' + session);
   }
-  if (['save','access','publish','revoke'].includes(action)) {
+  if (['discard','save','access','publish','revoke'].includes(action)) {
     if (!Number.isSafeInteger(version) || version < 1) return reply(400);
     headers.set('If-Match', '"' + version + '"');
   }
