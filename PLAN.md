@@ -16,7 +16,7 @@ DoungYie lưu thư, hình ảnh và giọng nói để một người có thể 
 | contracts, infra | OpenAPI cho health và Compose MySQL 8.4 tùy chọn | Migrations, môi trường staging, kho tệp riêng |
 | tests, .github | Thư mục integration và E2E, workflow CI | Kiểm thử nghiệp vụ xuyên hệ thống |
 
-**Giới hạn hiện tại.** Hai giao diện dùng dữ liệu giả. Chưa liên lạc với API và chưa nhận thư thật. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 là thiết kế đề xuất.
+**Trạng thái nhánh DY-09.** Bảng trên mô tả ZIP ban đầu. Web khách đã kết nối API để tra cứu và đọc thư văn bản. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
 
 ### Chạy trên Windows bằng PowerShell
 
@@ -34,7 +34,7 @@ npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ~~~
 
-Mở http://localhost:3000 và bấm “Gửi B”. Chỉ hướng dẫn xác thực xuất hiện. Có thể đổi cổng bằng `npm --prefix apps/web run dev -- -p 3001`.
+Mở http://localhost:3000 và nhập mã hồ sơ. Để tra cứu cần chạy API với profile mysql, khóa DY_DATA_KEY và dữ liệu thử đã phát hành. Có thể đổi cổng bằng `npm --prefix apps/web run dev -- -p 3001`.
 
 ~~~powershell
 flutter doctor
@@ -94,6 +94,12 @@ Thử thách tồn tại 5 phút. Sau 5 lỗi trong 15 phút, giới hạn theo 
 POST publish và revoke nhận If-Match theo phiên bản thư và Idempotency-Key dạng UUID riêng cho từng thao tác trên từng thư. Chỉ phát hành khi đã có cấu hình quyền nhận khớp phiên bản. Chọn DIRECT hoặc SCHEDULED cùng PUBLIC hay PRIVATE. Lịch cần mốc UTC trong tương lai chính xác tới microsecond và múi giờ IANA. Bản đã hẹn không cho sửa. Thu hồi để dừng và tạo nháp khác nếu muốn thay người nhận.
 
 Chạy với profile mysql,release-worker để kiểm tra lịch mỗi 10 giây. Nếu chỉ bật mysql, lịch chờ worker. Sự kiện gửi nằm trong notification_outbox cùng giao dịch, không có nội dung hay địa chỉ. Chưa nối nhà cung cấp. Khi thu hồi, sự kiện đang chờ bị hủy.
+
+### DY-09 · Web khách
+
+Next.js nhận liên kết `/#profile=<publicCode>` và `/#letter=<publicId>`, rồi xóa phần sau dấu #. Các bước tra cứu, xác thực và đọc dùng chung trang để tránh lưu nội dung nhạy cảm trong lịch sử. Không đặt mã xác thực hoặc đáp án trong liên kết. Route POST /api/guest kiểm tra Origin, dùng cookie phiên HttpOnly, Secure, SameSite=Strict và không cache. Sử dụng HTTPS ngoài localhost. DY_API_ORIGIN mặc định http://127.0.0.1:8080. Đặt DY_WEB_ORIGIN bằng origin công khai chính xác, không có dấu / cuối, nếu chạy sau proxy. Hai biến chỉ dùng trên server.
+
+Chạy `npm --prefix apps/web run build` rồi `node --test tests/e2e/web.test.mjs` với Chrome để thử fixture năm thư. Để chạy xuyên hệ thống sau build, đặt `$env:DY_WEB_E2E="true"` rồi chạy Maven với mysql.it như DY-02. OwnerApiTest khởi động API, tạo fixture biệt lập, chạy Playwright trên bản web đã build và ghi kết quả trong apps/api/target/guest-web.log. Không cần khởi động dịch vụ thủ công cho ca này.
 
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
@@ -347,3 +353,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | DY-06 API chủ thư và dịch vụ xác thực qua cục bộ | V006, Maven 10/10 MySQL 8.0.46, OTP đồng thời chỉ một thành công, kiểm tra Unicode, hết hạn, gửi lại, mã riêng và giới hạn. Quét log mẫu sạch. OpenAPI và web qua. | DY-07 thay trạng thái giả bằng luồng phát hành. DY-08 nối HTTP cho khách. Chưa chạy Flutter và CI MySQL 8.4. |
 | 30/12/2026 | DY-07 API qua cục bộ | V007, Maven 11/11 MySQL 8.0.46, API phát hành thật, thử trước giờ và đúng giờ UTC, hai worker chỉ tạo một sự kiện, thu hồi chặn thử thách. OpenAPI và web qua. | DY-08 tra cứu, phiên đọc. Chưa chạy Flutter, CI MySQL 8.4 hay gửi email thật. |
 | 30/12/2026 | DY-08 API qua cục bộ | V008, Maven 12/12 MySQL 8.0.46. Fixture năm nhãn công khai và một riêng. Thử phiên đúng thư, thu hồi, đóng, hết hạn 15 phút và tối đa một giờ. OpenAPI, typecheck, build, test HTML qua. | DY-09 nối web. Tệp chờ DY-11. Chưa chạy Flutter và CI MySQL 8.4. |
+| 30/12/2026 | DY-09 web khách qua cục bộ | Typecheck, build, Playwright Chrome với fixture và với Spring/MySQL 8.0.46 qua. Maven 12/12. Đã thử 360/390/768/1440 px, chữ 200%, bàn phím, liên kết, lỗi mã, ngoại tuyến, đóng và Back/Forward. | Dừng tại DY-09 theo yêu cầu. Chưa thử máy thật, Safari, trình đọc màn hình, zoom toàn trang hoặc CI MySQL 8.4. Android tạm dừng. |

@@ -62,7 +62,7 @@ class OwnerApiTest {
     }
 
     @Test
-    void guestSeesOnlyFiveLabelsAndReadsOneLetterUntilRevokedOrExpired() {
+    void guestSeesOnlyFiveLabelsAndReadsOneLetterUntilRevokedOrExpired() throws Exception {
         String owner = owner();
         var profile = call(owner, "PATCH", "me/profile", Map.of("displayName", "A", "lookupOptIn", true), 200);
         var codes = new java.util.LinkedHashMap<String, String>();
@@ -81,6 +81,20 @@ class OwnerApiTest {
         var directory = call(null, "POST", "lookup", query, 200);
         assertEquals(2, directory.size());
         assertEquals(5, directory.get("letters").size());
+        if ("true".equals(System.getenv("DY_WEB_E2E"))) {
+            var process = new ProcessBuilder("node", "--test", "../../tests/e2e/web.test.mjs")
+                .redirectErrorStream(true).redirectOutput(new java.io.File("target/guest-web.log"));
+            String ref = directory.get("letters").get(4).get("ref").asString();
+            process.environment().put("DY_FIXTURE_API", "http://127.0.0.1:" + port);
+            process.environment().put("DY_FIXTURE_CODE", query.get("code"));
+            process.environment().put("DY_FIXTURE_PROOF", codes.get(ref));
+            var browser = process.start();
+            if (!browser.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)) {
+                browser.destroy();
+                fail("Browser timed out. See target/guest-web.log");
+            }
+            assertEquals(0, browser.exitValue(), "See target/guest-web.log");
+        }
         for (var item : directory.get("letters")) {
             assertEquals(3, item.size());
             assertEquals("LOCKED", item.get("state").asString());
