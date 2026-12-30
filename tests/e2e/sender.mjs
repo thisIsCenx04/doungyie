@@ -21,6 +21,12 @@ export async function senderFlow(browser, origin, password) {
   await fill('Nội dung', 'Kỷ niệm riêng <b>an toàn</b>');
   await press('Lưu nháp');
   await visible('Đã lưu nháp.');
+  await page.getByLabel('Thêm ảnh hoặc ghi âm').setInputFiles({
+    name:'example.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAC0lEQVR4nGNgQAYAAA4AAamRc7EAAAAASUVORK5CYII=','base64')
+  });
+  await visible('Đã cập nhật tệp.');
+  await press('Xem ảnh');
+  await page.waitForFunction(()=>document.querySelector('.media img')?.naturalWidth === 2);
   await press('Xem trước');
   await visible('Kỷ niệm riêng <b>an toàn</b>');
   for (const width of [360, 390, 768, 1440]) {

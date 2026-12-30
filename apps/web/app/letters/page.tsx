@@ -1,5 +1,6 @@
 'use client';
 
+import { Media } from '../media';
 import { useEffect, useRef, useState } from 'react';
 import { Account } from './account';
 import { Composer } from './composer';
@@ -151,6 +152,7 @@ export default function Sender() {
           <p>Hẹn mở lúc <time dateTime={draft.releaseAt}>{localTime(draft.releaseAt,draft.timezone)}</time><span>{draft.timezone}</span></p>}
         {draft.firstOpenedAt && <p>Mở lần đầu vào {localTime(draft.firstOpenedAt)}</p>}
         <article>{draft.content}</article>
+        <Media items={draft.attachments} letter={draft.id}/>
         {draft.state!=='REVOKED' && <>
           <label>Liên kết dành cho người nhận<input readOnly onFocus={e=>e.target.select()}
             value={location.origin + '/#letter=' + draft.id}/></label>

@@ -49,7 +49,9 @@ class IdentityTest {
     @LocalServerPort int port;
 
     private String post(String path, Map<String, String> data, String bearer, int expected) {
-        var request = RestClient.create().post().uri("http://localhost:" + port + "/api/v1/" + path)
+        // Assert the initial 429 without Apache HttpClient replaying the request after Retry-After.
+        var request = RestClient.builder().requestFactory(new org.springframework.http.client.JdkClientHttpRequestFactory())
+            .build().post().uri("http://localhost:" + port + "/api/v1/" + path)
             .contentType(MediaType.APPLICATION_JSON);
         if (bearer != null) request.headers(headers -> headers.setBearerAuth(bearer));
         return request.body(data).exchange((req, res) -> {

@@ -1,6 +1,7 @@
+import type { Attachment } from '../media';
 export type Contact = {id:number; alias:string; email:string};
 export type Summary = {id:string; label:string; recipientId:number; version:number; state:string; firstOpenedAt?:string|null};
-export type Draft = Summary & {content:string; releaseAt?:string|null; timezone?:string|null};
+export type Draft = Summary & {attachments:Attachment[]; content:string; releaseAt?:string|null; timezone?:string|null};
 export type Profile = {displayName:string|null; publicCode:string|null; lookupOptIn:boolean};
 export type Entry = {reference:string; event:string; occurredAt:string};
 
@@ -27,6 +28,9 @@ export function message(status:unknown) {
   if (status === 401) return 'Phiên đã hết hạn hoặc thông tin đăng nhập chưa đúng. Hãy đăng nhập lại.';
   if (status === 404) return 'Không thể mở mục này. Hãy tải lại danh sách.';
   if (status === 409) return 'Thư đã thay đổi. Hãy giữ lại phần bạn vừa viết rồi mở lại bản mới nhất trước khi sửa.';
+  if (status === 413) return 'Tệp quá lớn. Hãy chọn ảnh tối đa 5 MB hoặc ghi âm tối đa 10 MB.';
+  if (status === 415) return 'Hãy chọn ảnh JPG, PNG hoặc bản ghi MP3, WAV.';
+  if (status === 503) return 'Dịch vụ tạm thời gián đoạn. Hãy thử lại sau.';
   if (status === 429) return 'Bạn đã thử nhiều lần. Hãy đợi một phút rồi thử lại.';
   return 'Chưa thể kết nối. Vui lòng thử lại.';
 }

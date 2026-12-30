@@ -1,6 +1,7 @@
 package dev.doungyie.access;
 
 import dev.doungyie.shared.ApiProblem;
+import dev.doungyie.letters.Attachments;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -22,7 +23,10 @@ class GuestController {
     private final GuestService guest;
     private final AccessChecks access;
 
-    GuestController(GuestService guest, AccessChecks access) {
+    private final Attachments attachments;
+
+    GuestController(GuestService guest, AccessChecks access, Attachments attachments) {
+        this.attachments = attachments;
         this.guest = guest;
         this.access = access;
     }
@@ -55,6 +59,15 @@ class GuestController {
     @GetMapping("/reading-session")
     GuestService.Reading read(@RequestHeader(value="X-Reading-Token", required=false) String token) {
         return guest.read(token);
+    }
+
+    @GetMapping("/reading-session/files/{fileId}")
+    org.springframework.http.ResponseEntity<byte[]> file(@PathVariable UUID fileId,
+            @RequestHeader(value="X-Reading-Token", required=false) String token) {
+        var grant = guest.fileGrant(token);
+        var result = attachments.download(grant.letter(),grant.version(),fileId);
+        if (!grant.equals(guest.fileGrant(token))) throw ApiProblem.missing();
+        return result;
     }
 
     @DeleteMapping("/reading-session")

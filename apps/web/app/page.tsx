@@ -1,10 +1,11 @@
 'use client';
 
+import { Media, type Attachment } from './media';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 
 type Label = {ref: string; label: string};
 type Directory = {displayName: string; letters: Label[]};
-type Letter = {label: string; content: string};
+type Letter = {attachments:Attachment[]; label: string; content: string};
 type Action = 'lookup' | 'start' | 'verify' | 'answer' | 'read' | 'close';
 type Screen = 'lookup' | 'list' | 'verify' | 'answer' | 'read' | 'closing';
 
@@ -202,6 +203,7 @@ export default function Home() {
       </form>}
     {screen === 'read' && letter && <>
       <article>{letter.content}</article>
+      <Media items={letter.attachments}/>
       <button type="button" onClick={close}>Đóng thư</button>
       <p className="hint">Hãy đóng thư trước khi rời máy dùng chung.</p>
     </>}

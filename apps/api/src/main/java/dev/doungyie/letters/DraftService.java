@@ -31,7 +31,7 @@ class DraftService {
 
     record Summary(String id, long recipientId, String label, String state, long version, Instant firstOpenedAt) {}
     record Draft(String id, long recipientId, String label, String state, long version, String content,
-                 Instant firstOpenedAt, Instant releaseAt, String timezone) {}
+                 Instant firstOpenedAt, Instant releaseAt, String timezone, List<Attachments.Info> attachments) {}
     record Locked(long internalId, Summary summary) {}
 
     private Instant utc(ResultSet row, String field) throws SQLException {
@@ -66,7 +66,8 @@ class DraftService {
                 var s = summary(row, i);
                 return new Draft(s.id(), s.recipientId(), s.label(), s.state(), s.version(),
                     data.open(row.getBytes("ciphertext"), context(owner, s.id(), s.version())),
-                    s.firstOpenedAt(), utc(row, "release_at"), row.getString("timezone"));
+                    s.firstOpenedAt(), utc(row, "release_at"), row.getString("timezone"),
+                    Attachments.list(db, row.getLong("id"), s.version()));
             }).optional().orElseThrow(ApiProblem::missing);
     }
 
@@ -126,6 +127,8 @@ class DraftService {
             WHERE id=? AND owner_id=?
             """).params(target, label, current.internalId(), owner).update();
         write(owner, current.internalId(), previous.id(), expected + 1, text);
+        db.sql("UPDATE letter_attachments SET version=? WHERE letter_id=? AND version=?")
+            .params(expected + 1, current.internalId(), expected).update();
         activity.record(current.internalId(), "UPDATED");
         return read(owner, id);
     }
@@ -134,6 +137,11 @@ class DraftService {
     public void remove(long owner, UUID id, long expected) {
         long internal = lock(owner, id, expected).internalId();
         activity.record(internal, "DELETED");
+        db.sql("""
+            INSERT INTO media_cleanup(object_key,due_at)
+            SELECT object_key,UTC_TIMESTAMP(6) FROM letter_attachments WHERE letter_id=?
+            """).param(internal).update();
+        db.sql("DELETE FROM letter_attachments WHERE letter_id=?").param(internal).update();
         db.sql("DELETE FROM letter_contents WHERE letter_id=?").param(internal).update();
         db.sql("DELETE FROM letters WHERE id=? AND owner_id=?").params(internal, owner).update();
     }
