@@ -1,4 +1,5 @@
 * { box-sizing: border-box }
+.sender-link { float: right; font: 1rem/1.8 system-ui; color: inherit; text-underline-offset: .25rem }
 body { margin: 0; background: #faf6ed; color: #203c37; font: 1.05rem/1.6 system-ui, sans-serif }
 main { max-width: 46rem; margin: auto; padding: clamp(1rem, 5vh, 4rem) 6vw; overflow-wrap: anywhere }
 header { padding-bottom: 1rem; border-bottom: 1px solid #b8c3ba; font: bold 1.6rem Georgia, serif; color: #28594c }

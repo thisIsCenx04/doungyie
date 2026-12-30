@@ -179,7 +179,7 @@ export default function Home() {
     verify: 'Xác thực để mở thư', answer: 'Một câu hỏi kỷ niệm', read: letter?.label, closing: 'Thư đã được ẩn'
   }[screen];
   return <main>
-    <header>DoungYie</header>
+    <header>DoungYie <a href="/letters" className="sender-link">Gửi thư</a></header>
     <h1 ref={title} tabIndex={-1}>{heading}</h1>
     {screen === 'lookup' && <p>Nhập mã hồ sơ người gửi đã chia sẻ với bạn. Bạn có thể đọc thư ngay tại đây mà không cần tài khoản.</p>}
     {screen === 'list' && directory && <>

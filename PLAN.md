@@ -16,7 +16,7 @@ DoungYie lưu thư, hình ảnh và giọng nói để một người có thể 
 | contracts, infra | OpenAPI cho health và Compose MySQL 8.4 tùy chọn | Migrations, môi trường staging, kho tệp riêng |
 | tests, .github | Thư mục integration và E2E, workflow CI | Kiểm thử nghiệp vụ xuyên hệ thống |
 
-**Trạng thái nhánh DY-09.** Bảng trên mô tả ZIP ban đầu. Web khách đã kết nối API để tra cứu và đọc thư văn bản. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
+**Trạng thái nhánh DY-10.** Bảng trên mô tả ZIP ban đầu. Web khách và người gửi đã kết nối API cho thư văn bản. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
 
 ### Chạy trên Windows bằng PowerShell
 
@@ -100,6 +100,14 @@ Chạy với profile mysql,release-worker để kiểm tra lịch mỗi 10 giây
 Next.js nhận liên kết `/#profile=<publicCode>` và `/#letter=<publicId>`, rồi xóa phần sau dấu #. Các bước tra cứu, xác thực và đọc dùng chung trang để tránh lưu nội dung nhạy cảm trong lịch sử. Không đặt mã xác thực hoặc đáp án trong liên kết. Route POST /api/guest kiểm tra Origin, dùng cookie phiên HttpOnly, Secure, SameSite=Strict và không cache. Sử dụng HTTPS ngoài localhost. DY_API_ORIGIN mặc định http://127.0.0.1:8080. Đặt DY_WEB_ORIGIN bằng origin công khai chính xác, không có dấu / cuối, nếu chạy sau proxy. Hai biến chỉ dùng trên server.
 
 Chạy `npm --prefix apps/web run build` rồi `node --test tests/e2e/web.test.mjs` với Chrome để thử fixture năm thư. Để chạy xuyên hệ thống sau build, đặt `$env:DY_WEB_E2E="true"` rồi chạy Maven với mysql.it như DY-02. OwnerApiTest khởi động API, tạo fixture biệt lập, chạy Playwright trên bản web đã build và ghi kết quả trong apps/api/target/guest-web.log. Không cần khởi động dịch vụ thủ công cho ca này.
+
+### DY-10 · Web người gửi
+
+Mở /letters hoặc chọn “Gửi thư”. Các bước đăng nhập, tạo liên hệ, lưu nháp, xem trước, tạo mã riêng, xác nhận thời điểm mở, thu hồi và lịch sử cùng nằm trên trang này. Mã riêng chỉ hiện trong bước thiết lập. Cần lưu mã trước khi xác nhận và trao riêng cho người nhận. Không đưa mã vào liên kết. Web dùng cookie __Host-dy-owner tách khỏi phiên đọc, dùng chung DY_API_ORIGIN và DY_WEB_ORIGIN với DY-09.
+
+Tài khoản cần xác minh. LocalInbox chỉ giữ mã trong bộ nhớ và không gửi email thật. Để chạy thử mà không cần tài khoản sẵn có, dùng DY_WEB_E2E như DY-09. Bài kiểm thử tạo một tài khoản giả đã xác minh trong schema thử nghiệm, chạy cả web khách và người gửi. Tắt biến này nếu chỉ thử API. Không dùng thông tin đăng nhập thử nghiệm ngoài bài test.
+
+V009 ghi hoạt động thành công cùng giao dịch từ thời điểm nâng cấp. GET /api/v1/me/activity trả tối đa 100 sự kiện mới nhất, chỉ có loại, thời gian UTC và tám ký tự cuối của mã thư. Lịch sử không chứa nội dung, địa chỉ, đáp án hoặc mã xác thực. Cần chạy worker như DY-07 để xử lý lịch đến hạn.
 
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
@@ -354,3 +362,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | DY-07 API qua cục bộ | V007, Maven 11/11 MySQL 8.0.46, API phát hành thật, thử trước giờ và đúng giờ UTC, hai worker chỉ tạo một sự kiện, thu hồi chặn thử thách. OpenAPI và web qua. | DY-08 tra cứu, phiên đọc. Chưa chạy Flutter, CI MySQL 8.4 hay gửi email thật. |
 | 30/12/2026 | DY-08 API qua cục bộ | V008, Maven 12/12 MySQL 8.0.46. Fixture năm nhãn công khai và một riêng. Thử phiên đúng thư, thu hồi, đóng, hết hạn 15 phút và tối đa một giờ. OpenAPI, typecheck, build, test HTML qua. | DY-09 nối web. Tệp chờ DY-11. Chưa chạy Flutter và CI MySQL 8.4. |
 | 30/12/2026 | DY-09 web khách qua cục bộ | Typecheck, build, Playwright Chrome với fixture và với Spring/MySQL 8.0.46 qua. Maven 12/12. Đã thử 360/390/768/1440 px, chữ 200%, bàn phím, liên kết, lỗi mã, ngoại tuyến, đóng và Back/Forward. | Dừng tại DY-09 theo yêu cầu. Chưa thử máy thật, Safari, trình đọc màn hình, zoom toàn trang hoặc CI MySQL 8.4. Android tạm dừng. |
+| 30/12/2026 | DY-10 web người gửi qua cục bộ | OpenAPI, V009, Maven 12/12 trên MySQL 8.0.46, typecheck, build và Playwright Chrome qua. Đã thử đăng nhập bằng tài khoản giả, liên hệ, nháp, xem trước 360/390/768/1440 px, mã riêng, hẹn giờ Việt Nam, tải lại, thu hồi, lịch sử riêng và đăng xuất. | DY-11 tệp riêng tư. Android vẫn tạm dừng. Chưa thử CI MySQL 8.4, Flutter, Safari, máy thật, trình đọc màn hình hay email thật. |

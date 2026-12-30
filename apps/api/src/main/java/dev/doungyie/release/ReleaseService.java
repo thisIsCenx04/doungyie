@@ -1,5 +1,6 @@
 package dev.doungyie.release;
 
+import dev.doungyie.audit.LetterActivity;
 import dev.doungyie.shared.ApiProblem;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -19,7 +20,10 @@ public class ReleaseService {
     private final JdbcClient db;
     private final Clock clock;
 
-    public ReleaseService(JdbcClient db, Clock clock) {
+    private final LetterActivity activity;
+
+    public ReleaseService(JdbcClient db, Clock clock, LetterActivity activity) {
+        this.activity = activity;
         this.db = db;
         this.clock = clock;
     }
@@ -59,6 +63,7 @@ public class ReleaseService {
         db.sql("UPDATE letters SET visibility=?,state='ARMED',updated_at=? WHERE id=?")
             .params(request.visibility().name(), now(), l.id()).update();
         if (due == null) release(l.id(), l.version());
+        else activity.record(l.id(), "ARMED");
         return new Result(due == null ? "RELEASED" : "ARMED", l.version());
     }
 
@@ -69,6 +74,7 @@ public class ReleaseService {
             INSERT INTO notification_outbox(letter_id,version,event_type,channel,created_at)
             VALUES(?,?,'RELEASED','EMAIL',?)
             """).params(id, version, now()).update();
+        activity.record(id, "RELEASED");
     }
 
     @Transactional
@@ -99,6 +105,7 @@ public class ReleaseService {
         db.sql("UPDATE access_challenges SET consumed=TRUE,verifier=NULL WHERE letter_id=?").param(l.id()).update();
         db.sql("UPDATE access_sessions SET revoked_at=? WHERE letter_id=? AND revoked_at IS NULL")
             .params(now(), l.id()).update();
+        activity.record(l.id(), "REVOKED");
         return new Result("REVOKED", l.version());
     }
 }

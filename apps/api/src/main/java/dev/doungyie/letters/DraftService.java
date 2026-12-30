@@ -1,9 +1,13 @@
 package dev.doungyie.letters;
 
+import dev.doungyie.audit.LetterActivity;
 import dev.doungyie.shared.ApiProblem;
 import dev.doungyie.shared.PrivateData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -17,24 +21,33 @@ class DraftService {
     private final JdbcClient db;
     private final PrivateData data;
 
-    DraftService(JdbcClient db, PrivateData data) {
+    private final LetterActivity activity;
+
+    DraftService(JdbcClient db, PrivateData data, LetterActivity activity) {
+        this.activity = activity;
         this.db = db;
         this.data = data;
     }
 
-    record Summary(String id, long recipientId, String label, String state, long version) {}
-    record Draft(String id, long recipientId, String label, String state, long version, String content) {}
+    record Summary(String id, long recipientId, String label, String state, long version, Instant firstOpenedAt) {}
+    record Draft(String id, long recipientId, String label, String state, long version, String content,
+                 Instant firstOpenedAt, Instant releaseAt, String timezone) {}
     record Locked(long internalId, Summary summary) {}
+
+    private Instant utc(ResultSet row, String field) throws SQLException {
+        var value = row.getObject(field, LocalDateTime.class);
+        return value == null ? null : value.toInstant(ZoneOffset.UTC);
+    }
 
     private Summary summary(ResultSet r, int index) throws SQLException {
         return new Summary(r.getString("public_id"), r.getLong("recipient_id"),
-            r.getString("label"), r.getString("state"), r.getLong("version"));
+            r.getString("label"), r.getString("state"), r.getLong("version"), utc(r, "first_opened_at"));
     }
 
     List<Summary> list(long owner, UUID after, int limit) {
         ApiProblem.page(0, limit);
         return db.sql("""
-            SELECT public_id, recipient_id, label, state, version FROM letters
+            SELECT public_id, recipient_id, label, state, version, first_opened_at FROM letters
             WHERE owner_id=? AND public_id>? ORDER BY public_id LIMIT ?
             """).params(owner, after == null ? "" : after.toString(), limit).query(this::summary).list();
     }
@@ -45,13 +58,15 @@ class DraftService {
 
     Draft read(long owner, UUID id) {
         return db.sql("""
-            SELECT l.*,c.ciphertext FROM letters l
+            SELECT l.*,c.ciphertext,p.release_at,p.timezone FROM letters l
             JOIN letter_contents c ON c.letter_id=l.id AND c.version=l.version
+            LEFT JOIN release_policies p ON p.letter_id=l.id AND p.version=l.version
             WHERE l.owner_id=? AND l.public_id=?
             """).params(owner, id.toString()).query((row, i) -> {
                 var s = summary(row, i);
                 return new Draft(s.id(), s.recipientId(), s.label(), s.state(), s.version(),
-                    data.open(row.getBytes("ciphertext"), context(owner, s.id(), s.version())));
+                    data.open(row.getBytes("ciphertext"), context(owner, s.id(), s.version())),
+                    s.firstOpenedAt(), utc(row, "release_at"), row.getString("timezone"));
             }).optional().orElseThrow(ApiProblem::missing);
     }
 
@@ -85,6 +100,7 @@ class DraftService {
             .params(id.toString(), owner, edit.recipientId(), key.toString(), edit.label()).update();
         long internal = db.sql("SELECT id FROM letters WHERE public_id=?").param(id.toString()).query(Long.class).single();
         write(owner, internal, id.toString(), 1, edit.content());
+        activity.record(internal, "CREATED");
         return read(owner, id);
     }
 
@@ -110,12 +126,14 @@ class DraftService {
             WHERE id=? AND owner_id=?
             """).params(target, label, current.internalId(), owner).update();
         write(owner, current.internalId(), previous.id(), expected + 1, text);
+        activity.record(current.internalId(), "UPDATED");
         return read(owner, id);
     }
 
     @Transactional
     public void remove(long owner, UUID id, long expected) {
         long internal = lock(owner, id, expected).internalId();
+        activity.record(internal, "DELETED");
         db.sql("DELETE FROM letter_contents WHERE letter_id=?").param(internal).update();
         db.sql("DELETE FROM letters WHERE id=? AND owner_id=?").params(internal, owner).update();
     }

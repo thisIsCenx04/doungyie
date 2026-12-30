@@ -9,6 +9,26 @@ info:
     Resetting a password revokes every session. Logout revokes the current session.
   version: 0.1.0
 paths:
+  /api/v1/me/activity:
+    get:
+      operationId: myActivity
+      security: [{bearer: []}]
+      responses:
+        '200':
+          description: Latest 100 successful letter events for the signed-in owner, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [event, reference, occurredAt]
+                  properties:
+                    event: {type: string, enum: [CREATED, UPDATED, ARMED, RELEASED, OPENED, REVOKED, DELETED]}
+                    reference: {type: string, description: Last eight characters of the public letter reference}
+                    occurredAt: {type: string, format: date-time}
+        default:
+          $ref: '#/components/responses/OwnerError'
   /health:
     get:
       operationId: health
@@ -569,6 +589,7 @@ components:
         label: {type: string}
         state: {type: string}
         version: {type: integer, format: int64}
+        firstOpenedAt: {type: string, format: date-time, nullable: true}
     Draft:
       allOf:
         - $ref: '#/components/schemas/LetterSummary'
@@ -576,6 +597,8 @@ components:
           required: [content]
           properties:
             content: {type: string}
+            releaseAt: {type: string, format: date-time, nullable: true}
+            timezone: {type: string, nullable: true}
     ProfileEdit:
       type: object
       minProperties: 1

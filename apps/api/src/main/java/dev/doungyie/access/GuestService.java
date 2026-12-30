@@ -1,5 +1,6 @@
 package dev.doungyie.access;
 
+import dev.doungyie.audit.LetterActivity;
 import dev.doungyie.shared.ApiProblem;
 import dev.doungyie.shared.PrivateData;
 import java.security.SecureRandom;
@@ -23,7 +24,10 @@ class GuestService {
     private final PrivateData data;
     private final SecureRandom random = new SecureRandom();
 
-    GuestService(JdbcClient db, AccessChecks access, Clock clock, PrivateData data) {
+    private final LetterActivity activity;
+
+    GuestService(JdbcClient db, AccessChecks access, Clock clock, PrivateData data, LetterActivity activity) {
+        this.activity = activity;
         this.db = db;
         this.access = access;
         this.clock = clock;
@@ -94,8 +98,8 @@ class GuestService {
         String text = data.open(entry.ciphertext(), entry.context());
         db.sql("UPDATE access_sessions SET last_used_at=? WHERE token_hash=?")
             .params(time, digest(token)).update();
-        db.sql("UPDATE letters SET first_opened_at=? WHERE id=? AND first_opened_at IS NULL")
-            .params(time, entry.id()).update();
+        if (db.sql("UPDATE letters SET first_opened_at=? WHERE id=? AND first_opened_at IS NULL")
+            .params(time, entry.id()).update() == 1) activity.record(entry.id(), "OPENED");
         return new Reading(entry.label(), text);
     }
 

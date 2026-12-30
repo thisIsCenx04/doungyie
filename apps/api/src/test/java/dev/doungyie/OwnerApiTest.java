@@ -49,6 +49,7 @@ class OwnerApiTest {
     @LocalServerPort int port;
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
 
     private String readToken(String ref, String code) {
         String id = call(null, "POST", "challenges", Map.of("letterRef", ref), 201).get("id").asString();
@@ -88,12 +89,24 @@ class OwnerApiTest {
             process.environment().put("DY_FIXTURE_API", "http://127.0.0.1:" + port);
             process.environment().put("DY_FIXTURE_CODE", query.get("code"));
             process.environment().put("DY_FIXTURE_PROOF", codes.get(ref));
+            String password = UUID.randomUUID().toString();
+            db.sql("""
+                INSERT INTO account_credentials(user_id,email,password_hash)
+                SELECT user_id,?,? FROM account_tokens WHERE token_hash=UNHEX(SHA2(?,256))
+                """).params("sender@example.test", passwords.encode(password), owner()).update();
+            process.environment().put("DY_FIXTURE_PASSWORD", password);
             var browser = process.start();
             if (!browser.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)) {
                 browser.destroy();
                 fail("Browser timed out. See target/guest-web.log");
             }
             assertEquals(0, browser.exitValue(), "See target/guest-web.log");
+            assertEquals(java.time.LocalDateTime.of(2040, 5, 1, 3, 30), db.sql("""
+                SELECT p.release_at FROM release_policies p JOIN letters l ON l.id=p.letter_id
+                JOIN account_credentials a ON a.user_id=l.owner_id
+                WHERE a.email=? AND p.timezone=? AND l.state='REVOKED'
+                """).params("sender@example.test","Asia/Ho_Chi_Minh")
+                .query(java.time.LocalDateTime.class).single());
         }
         for (var item : directory.get("letters")) {
             assertEquals(3, item.size());
@@ -172,6 +185,15 @@ class OwnerApiTest {
         assertNull(access.verify(challenge, "anything", "test"));
         assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "test"));
         assertEquals("REVOKED", call(session, "GET", path, null, 200).get("state").asString());
+        var events = call(session, "GET", "me/activity", null, 200);
+        assertEquals(5, events.size());
+        assertEquals("REVOKED", events.get(0).get("event").asString());
+        assertEquals("RELEASED", events.get(1).get("event").asString());
+        assertEquals("ARMED", events.get(2).get("event").asString());
+        assertEquals(id.substring(id.length() - 8), events.get(0).get("reference").asString());
+        assertEquals(3, events.get(0).size());
+        assertEquals(0, call(owner(), "GET", "me/activity", null, 200).size());
+        call(null, "GET", "me/activity", null, 401);
     }
 
     @Autowired dev.doungyie.access.AccessChecks access;

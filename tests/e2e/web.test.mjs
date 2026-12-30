@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { senderFlow } from './sender.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -104,7 +105,10 @@ test('Khách mở đúng thư, đóng phiên và không khôi phục nội dung 
   await page.goBack();
   assert.equal(await page.locator('article').count(), 0);
   assert.ok(!(await page.context().cookies()).some(c => c.name === '__Host-dy-read'));
-  if (live) return;
+  if (live) {
+    await senderFlow(browser, origin, process.env.DY_FIXTURE_PASSWORD);
+    return;
+  }
   await page.goto(origin + '/#profile=' + code);
   await page.getByText('Gửi B', {exact:true}).waitFor();
   assert.equal(page.url(), origin + '/');
