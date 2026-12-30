@@ -1,5 +1,6 @@
 'use client';
 
+import { Support, type Report } from './support';
 import { Media } from '../media';
 import { useEffect, useRef, useState } from 'react';
 import { Account } from './account';
@@ -8,10 +9,11 @@ import { Composer } from './composer';
 import { api, Contact, Draft, Entry, labels, list, localTime, message, Profile, Summary } from './client';
 import './sender.css';
 
-type View = 'checking'|'login'|'closing'|'letters'|'compose'|'detail'|'history'|'profile'|'contacts';
+type View = 'checking'|'login'|'closing'|'letters'|'compose'|'detail'|'history'|'profile'|'contacts'|'support';
 
 export default function Sender() {
   const [view,show] = useState<View>('checking');
+  const [reports,setReports] = useState<Report[]>([]);
   const [letters,setLetters] = useState<Summary[]>([]);
   const [contacts,setContacts] = useState<Contact[]>([]);
   const [draft,select] = useState<Draft>();
@@ -28,6 +30,7 @@ export default function Sender() {
   function clear() {
     generation.current++;
     show('login');
+    setReports([]);
     setLetters([]);
     setContacts([]);
     select(undefined);
@@ -53,7 +56,20 @@ export default function Sender() {
     }
   }
 
+  async function support() {
+    setReports(await api<Report[]>('reports'));
+    show('support');
+  }
+
   async function inbox() {
+    try { await loadOwner(); }
+    catch (status) {
+      if (status!==403) throw status;
+      await support();
+    }
+  }
+
+  async function loadOwner() {
     const [all,people,info] = await Promise.all([
       list<Summary>('letters'), list<Contact>('recipients'), api<Profile>('profile')
     ]);
@@ -122,7 +138,8 @@ export default function Sender() {
       {signedIn && <button className="back" disabled={busy} onClick={logout}>Đăng xuất</button>}
     </header>
     <fieldset disabled={busy}>
-      {signedIn && <nav aria-label="Người gửi">
+      {view==='support' && <Support reports={reports} refresh={support} run={run}/>}
+      {signedIn && view!=='support' && <nav aria-label="Người gửi">
         <button className="back" onClick={()=>run(inbox)}>Thư của tôi</button>
         <button className="back" onClick={()=>run(async()=>{
           setContacts(await list<Contact>('recipients'));

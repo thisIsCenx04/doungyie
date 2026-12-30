@@ -32,7 +32,7 @@ export function message(status:unknown) {
   if (status === 413) return 'Tệp quá lớn. Hãy chọn ảnh tối đa 5 MB hoặc ghi âm tối đa 10 MB.';
   if (status === 415) return 'Hãy chọn ảnh JPG, PNG hoặc bản ghi MP3, WAV.';
   if (status === 503) return 'Dịch vụ tạm thời gián đoạn. Hãy thử lại sau.';
-  if (status === 429) return 'Bạn đã thử nhiều lần. Hãy đợi một phút rồi thử lại.';
+  if (status === 429) return 'Bạn đã thử nhiều lần. Hãy đợi một lúc rồi thử lại.';
   return 'Chưa thể kết nối. Vui lòng thử lại.';
 }
 

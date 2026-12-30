@@ -189,6 +189,10 @@ class OwnerApiTest {
                 INSERT INTO account_credentials(user_id,email,password_hash)
                 SELECT user_id,?,? FROM account_tokens WHERE token_hash=UNHEX(SHA2(?,256))
                 """).params("sender@example.test", passwords.encode(password), owner()).update();
+            db.sql("""
+                INSERT INTO account_credentials(user_id,email,password_hash)
+                SELECT user_id,?,? FROM account_tokens WHERE token_hash=UNHEX(SHA2(?,256))
+                """).params("support@example.test",passwords.encode(password),operator()).update();
             process.environment().put("DY_FIXTURE_PASSWORD", password);
             var browser = process.start();
             if (!browser.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)) {
