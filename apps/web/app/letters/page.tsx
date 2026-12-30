@@ -3,11 +3,12 @@
 import { Media } from '../media';
 import { useEffect, useRef, useState } from 'react';
 import { Account } from './account';
+import { Contacts } from './contacts';
 import { Composer } from './composer';
 import { api, Contact, Draft, Entry, labels, list, localTime, message, Profile, Summary } from './client';
 import './sender.css';
 
-type View = 'checking'|'login'|'closing'|'letters'|'compose'|'detail'|'history'|'profile';
+type View = 'checking'|'login'|'closing'|'letters'|'compose'|'detail'|'history'|'profile'|'contacts';
 
 export default function Sender() {
   const [view,show] = useState<View>('checking');
@@ -124,6 +125,10 @@ export default function Sender() {
       {signedIn && <nav aria-label="Người gửi">
         <button className="back" onClick={()=>run(inbox)}>Thư của tôi</button>
         <button className="back" onClick={()=>run(async()=>{
+          setContacts(await list<Contact>('recipients'));
+          show('contacts');
+        })}>Danh bạ</button>
+        <button className="back" onClick={()=>run(async()=>{
           setHistory(await api<Entry[]>('activity'));
           show('history');
         })}>Lịch sử</button>
@@ -143,8 +148,12 @@ export default function Sender() {
           })}><strong>{letter.label}</strong><span>{letter.firstOpenedAt && letter.state==='RELEASED' ? 'Đã đọc' : labels[letter.state]}</span></button>
         </li>)}</ul>
       </>}
+      {view==='contacts' && <Contacts items={contacts} run={run} changed={async msg=>{
+        setContacts(await list<Contact>('recipients'));
+        setNotice(msg);
+      }}/>}
       {view==='compose' && <Composer draft={draft} contacts={contacts} add={c=>setContacts(old=>[...old,c])}
-        run={run} done={detail}/>}
+        run={run} done={detail} discarded={async()=>{await inbox();setNotice('Đã xóa nháp.');}}/>}
       {view==='detail' && draft && <>
         <h1>{draft.label}</h1>
         <p><strong>{labels[draft.state]}</strong> · {contact?.alias} · …{draft.id.slice(-8)}</p>
@@ -157,7 +166,7 @@ export default function Sender() {
           {draft.state==='PAUSED' ? <p>Hỗ trợ đã tạm dừng thư. Người nhận không thể mở thư lúc này.</p> : <>
           <label>Liên kết dành cho người nhận<input readOnly onFocus={e=>e.target.select()}
             value={location.origin + '/#letter=' + draft.id}/></label>
-          <p>Gửi mã riêng qua một kênh khác. Người nhận chỉ có thể xác thực khi thư được phép mở.</p>
+          <p>Nếu dùng mã riêng, hãy gửi mã qua một kênh khác. Người nhận chỉ có thể xác thực khi thư được phép mở.</p>
           <details>
             <summary>Gửi báo cáo cho hỗ trợ</summary>
             <p>Báo cáo không tự dừng gửi thư. Nếu cần dừng ngay, hãy thu hồi thư.</p>

@@ -5,7 +5,7 @@ export type Draft = Summary & {attachments:Attachment[]; content:string; release
 export type Profile = {displayName:string|null; publicCode:string|null; lookupOptIn:boolean};
 export type Entry = {reference:string; event:string; occurredAt:string};
 
-type Args = {data?:unknown; id?:string; version?:number; key?:string; after?:string|number};
+type Args = {data?:unknown; id?:string|number; version?:number; key?:string; after?:string|number};
 export async function api<T = void>(action:string, args:Args = {}):Promise<T> {
   const res = await fetch('/api/owner', {method:'POST', cache:'no-store',
     headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,...args})});
@@ -27,6 +27,7 @@ export function message(status:unknown) {
   if (status === 400) return 'Hãy kiểm tra lại thông tin đã nhập và thời gian gửi.';
   if (status === 401) return 'Phiên đã hết hạn hoặc thông tin đăng nhập chưa đúng. Hãy đăng nhập lại.';
   if (status === 404) return 'Không thể mở mục này. Hãy tải lại danh sách.';
+  if (status === 'linked') return 'Liên hệ đang gắn với thư. Bạn chỉ có thể đổi tên gợi nhớ.';
   if (status === 409) return 'Thư đã thay đổi. Hãy giữ lại phần bạn vừa viết rồi mở lại bản mới nhất trước khi sửa.';
   if (status === 413) return 'Tệp quá lớn. Hãy chọn ảnh tối đa 5 MB hoặc ghi âm tối đa 10 MB.';
   if (status === 415) return 'Hãy chọn ảnh JPG, PNG hoặc bản ghi MP3, WAV.';

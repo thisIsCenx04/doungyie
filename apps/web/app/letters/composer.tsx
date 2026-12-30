@@ -3,18 +3,20 @@ import { useState } from 'react';
 import { api, Contact, Draft, localTime } from './client';
 
 type Props = {
-  draft?:Draft; contacts:Contact[]; add:(recipient:Contact)=>void;
+  discarded:()=>Promise<void>; draft?:Draft; contacts:Contact[]; add:(recipient:Contact)=>void;
   run:(task:()=>Promise<void>)=>void; done:(draft:Draft)=>void;
 };
 type Release = {mode:'DIRECT'|'SCHEDULED'; visibility:'PUBLIC'|'PRIVATE'; releaseAt?:string; timezone?:string};
 
-export function Composer({draft,contacts,add,run,done}:Props) {
+export function Composer({draft,contacts,add,run,done,discarded}:Props) {
   const [saved,setSaved] = useState(draft);
   const [recipientId,select] = useState(draft?.recipientId ?? 0);
   const [label,setLabel] = useState(draft?.label ?? '');
   const [content,setContent] = useState(draft?.content ?? '');
   const [adding,setAdding] = useState(!contacts.length);
   const [step,setStep] = useState<'edit'|'preview'|'schedule'|'confirm'>('edit');
+  const [otp,setOtp] = useState(false);
+  const [deleting,setDeleting] = useState(false);
   const [code,setCode] = useState('');
   const [scheduled,schedule] = useState(false);
   const [plan,setPlan] = useState<Release>();
@@ -73,6 +75,14 @@ export function Composer({draft,contacts,add,run,done}:Props) {
           setNotice('Đã cập nhật tệp.');
         }}}/>
       : <p className="hint">Lưu nháp để thêm ảnh hoặc ghi âm.</p>)}
+    {saved && !adding && (deleting ? <>
+      <p>Xóa bản nháp và tất cả tệp đính kèm? Bạn không thể hoàn tác.</p>
+      <button onClick={()=>run(async()=>{
+        await api('discard',{id:saved.id,version:saved.version});
+        await discarded();
+      })}>Xác nhận xóa nháp</button>
+      <button className="back" onClick={()=>setDeleting(false)}>Giữ nháp</button>
+    </> : <button className="back" onClick={()=>setDeleting(true)}>Xóa nháp</button>)}
   </>;
   if (!saved || !contact) return null;
   return <>
@@ -84,18 +94,20 @@ export function Composer({draft,contacts,add,run,done}:Props) {
       const fields = new FormData(e.currentTarget);
       run(async()=>{
         const result = await api<{code:string;version:number}>('access',{id:saved.id,version:saved.version,
-          data:{method:'CODE',question:fields.get('question'),answers:[fields.get('answer')],
+          data:{method:otp?'OTP':'CODE',question:fields.get('question'),answers:[fields.get('answer')],
             ignoreCase:false,ignoreAccents:false}});
         setSaved({...saved,version:result.version});
-        setCode(result.code);
+        setCode(result.code ?? '');
         setStep('schedule');
       });
     }}>
       <h2>Ai có thể mở?</h2>
-      <p>Người nhận cần cả mã riêng và câu trả lời đúng, kể cả dấu và chữ hoa. Bạn sẽ tự trao mã cho người nhận.</p>
+      <label className="choice"><input type="radio" name="proof" checked={!otp} onChange={()=>setOtp(false)}/>Mã riêng do bạn trao</label>
+      <label className="choice"><input type="radio" name="proof" checked={otp} onChange={()=>setOtp(true)}/>Mã OTP qua email</label>
+      <p>Người nhận cần cả mã và câu trả lời đúng, kể cả dấu và chữ hoa.</p>
       <label>Câu hỏi kỷ niệm<input name="question" required maxLength={300}/></label>
       <label>Câu trả lời<input type="password" name="answer" required maxLength={150} autoComplete="off"/></label>
-      <button>Tạo mã riêng</button>
+      <button>{otp?'Dùng OTP':'Tạo mã riêng'}</button>
       <button type="button" className="back" onClick={()=>setStep('edit')}>Sửa nháp</button>
     </form>}
     {step==='schedule' && <form method="post" onSubmit={e=>{
@@ -115,10 +127,11 @@ export function Composer({draft,contacts,add,run,done}:Props) {
       setNotice('');
       setStep('confirm');
     }}>
+      {otp ? <><h2>Xác thực qua email</h2><p>Khi mở thư, người nhận cần lấy mã tại {contact.email}. Chỉ dùng cách này khi dịch vụ email đã hoạt động.</p></> : <>
       <h2>Mã riêng</h2>
       <p>Hãy lưu mã trước khi tiếp tục. Mã chỉ hiện ở bước này. Gửi mã qua kênh khác với liên kết thư.</p>
       <code>{code}</code>
-      <label className="choice"><input type="checkbox" required/>Tôi đã lưu mã riêng</label>
+      <label className="choice"><input type="checkbox" required/>Tôi đã lưu mã riêng</label></>}
       <label className="choice"><input type="checkbox" name="public"/>Hiện nhãn khi khách tra cứu hồ sơ</label>
       <p className="hint">Mặc định chỉ có thể tìm thư qua liên kết riêng. Tra cứu còn cần bật trong hồ sơ.</p>
       <label className="choice"><input type="radio" name="mode" checked={!scheduled} onChange={()=>schedule(false)}/>Cho phép mở ngay</label>
