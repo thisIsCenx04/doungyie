@@ -1,0 +1,30 @@
+.sender:focus { outline: none }
+.sender header, .sender nav, .sender .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1.5rem }
+.sender header { justify-content: space-between; padding-bottom: .5rem }
+.sender header a { color: inherit; text-decoration: none }
+.sender header button { font: 1rem system-ui, sans-serif }
+.sender nav { margin-top: .5rem; font-size: 1rem }
+.sender fieldset { padding: 0; margin: 0; min-width: 0; border: none }
+.sender h1 { margin-top: 5vh; font-size: clamp(2.4rem,5vw,3.8rem) }
+.sender h2 { font: 1.7rem Georgia, serif }
+.sender :is(textarea,select) {
+  display: block; width: 100%; padding: .8rem; margin: .5rem 0 1rem; min-height: 3rem;
+  border: 1px solid #62796f; border-radius: .35rem; background: #fffdf7; color: inherit; font: 1rem/1.65 system-ui
+}
+.sender textarea { resize: vertical; font: 1.2rem/1.6 Georgia, serif }
+.sender .choice { display:flex; gap:.8rem; padding:.6rem 0; align-items:center; min-height:3rem; font-weight:400 }
+.sender .choice input { width:1.35rem; min-height:1.35rem; margin:0; flex:none; accent-color:#28594c }
+.sender .paper { border-block:1px solid #b8c3ba; margin-bottom:2rem }
+.sender code { display:block; padding:1rem 0; font-size:1.1rem; user-select:all; border-block:1px solid #b8c3ba }
+.sender .event { padding:1rem 0 }
+.sender time { display:block; color:#765136; font-variant-numeric:tabular-nums }
+.sender form + label, .sender nav + form { margin-top:2rem }
+.sender button:disabled { cursor:default }
+.sender label + .back { margin:-1rem 0 .75rem }
+.sender .hint { margin:-.75rem 0 1rem }
+.sender .choice + .hint { margin-top:.25rem }
+@media(max-width:32rem) {
+  .sender nav { gap:.25rem 1rem }
+  .sender li button { flex-wrap:wrap }
+  .sender .actions { display:block }
+}

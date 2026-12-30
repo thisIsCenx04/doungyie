@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - run: mvn -B -f apps/api/pom.xml clean verify
+      - run: mvn -B -f apps/api/pom.xml clean verify -Dmysql.it=true
   web:
     runs-on: ubuntu-latest
     steps:
@@ -25,10 +25,20 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      - run: node --test tests/integration/app-id.test.mjs
       - run: npm --prefix apps/web ci
       - run: npm --prefix apps/web run typecheck
       - run: npm --prefix apps/web run build
       - run: node --test tests/e2e/web.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Test guest and sender web flows with Spring and MySQL
+        env:
+          DY_WEB_E2E: 'true'
+        run: mvn -B -f apps/api/pom.xml test -Dmysql.it=true -Dtest=OwnerApiTest
   mobile:
     runs-on: ubuntu-latest
     defaults:

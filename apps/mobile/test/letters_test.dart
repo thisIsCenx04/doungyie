@@ -6,8 +6,18 @@ void main() {
     await tester.pumpWidget(const DoungYie());
     expect(find.textContaining('Gửi '), findsNWidgets(5));
     expect(find.textContaining('Thư đang khóa'), findsNothing);
-    await tester.tap(find.text('Gửi B'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Thư đang khóa'), findsOneWidget);
+    for (final name in ['B', 'C', 'D', 'E', 'F']) {
+      final label = find.text('Gửi $name');
+      await tester.ensureVisible(label);
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Thư đang khóa. Bạn cần xác thực trước khi đọc.'),
+        findsOneWidget,
+      );
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Thư đang khóa'), findsNothing);
+    }
   });
 }
