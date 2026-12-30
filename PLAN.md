@@ -63,6 +63,14 @@ V001 tạo users. V002 tạo user_profiles và user_settings, bổ sung thiết 
 
 Chạy `mvn -B -f apps/api/pom.xml clean verify "-Dmysql.it=true"` với Docker để Testcontainers tạo MySQL 8.4 riêng như CI. Nếu thiếu Docker, đặt DY_TEST_URL theo mẫu `jdbc:mysql://127.0.0.1:33863/doungyie_test2`, DY_TEST_USER và DY_TEST_PASSWORD cho schema thử nghiệm trống. Mỗi lần dùng schema mới có tên doungyie_test kèm số tùy chọn. Test giữ dữ liệu giả để đối chiếu và không xóa bảng.
 
+### DY-03 · Xác thực cục bộ
+
+Profile mysql bật sáu API trong contracts/openapi.yaml. Đăng ký bằng email, sau đó đặt mật khẩu khi xác minh. Mã xác minh và khôi phục dùng một lần trong 15 phút, chờ 60 giây trước khi cấp lại. Session Bearer có hạn một giờ. Đặt lại mật khẩu thu hồi mọi phiên. API kiểm tra trạng thái ACTIVE và email_verified_at mỗi lần dùng phiên.
+
+Chỉ dùng dữ liệu giả. LocalInbox giữ tối đa 100 tin trong bộ nhớ tiến trình, không gửi thư thật và không có API đọc mã. IdentityTest dùng fake sender và đồng hồ cố định để thử trọn luồng. Khi thử ngoài Docker cần thêm DY_AUTH_TEST_URL trỏ vào schema trống riêng, ví dụ jdbc:mysql://127.0.0.1:33863/doungyie_auth_test3, cùng tài khoản test với DY-02.
+
+Giới hạn hiện tại là 30 yêu cầu xác thực mỗi phút theo IP trực tiếp trên một tiến trình. Trước khi đưa lên staging cần thay hộp thư giả, kiểm tra giới hạn sau proxy và thiết lập dọn token hết hạn. Web cần cổng cùng origin, cookie bảo mật và kiểm tra CSRF khi tích hợp. Đường dẫn phát hành hiện chỉ tồn tại trong test.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -309,3 +317,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 |---|---|---|---|
 | 30/12/2026 | Khởi tạo | mvn verify, Next build, typecheck, test HTML, dart analyze và Flutter widget test đã qua. Chưa chạy CI hoặc thiết bị thật | DY-01, xác minh CI và thiết bị trước khi bắt đầu lưu dữ liệu |
 | 30/12/2026 | DY-02 qua cục bộ trên MySQL 8.0.46 | Maven clean verify với mysql.it qua 2/2. Đã thử schema trống, nâng cấp V001 lên V002 giữ tài khoản giả, chạy lại và kiểm tra riêng tư. HealthTest qua với profile mysql. | Android tạm dừng. DY-01 ở cfd6b48. Chưa có Docker để xác minh MySQL 8.4. Kiểm tra CI qua PR vào dev khi được phép push, sau đó chốt OpenAPI cho DY-03. |
+| 30/12/2026 | DY-03 API qua cục bộ | OpenAPI hợp lệ. Maven clean verify với mysql.it qua 4/4 trên MySQL 8.0.46, gồm V003, HTTP xác thực, chặn phát hành trên route thử và giới hạn yêu cầu. Web typecheck, build, test HTML qua. | Android tạm dừng, thiếu Flutter và Docker. Chờ CI MySQL 8.4. DY-04 chốt hợp đồng hồ sơ và người nhận. Thử lại quyền trên API phát hành thật ở DY-07. |
