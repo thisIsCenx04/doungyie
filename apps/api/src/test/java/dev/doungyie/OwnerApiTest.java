@@ -107,6 +107,8 @@ class OwnerApiTest {
         fakeCloud();
         var saved = upload(a, ref, 1, png, 200);
         assertEquals(2, saved.get("version").asInt());
+        assertEquals(1,cloud.size());
+        assertTrue(cloud.keySet().iterator().next().endsWith(".enc"));
         upload(a, ref, 1, png, 409);
         var attachment = saved.get("attachments").get(0);
         String fileId = attachment.get("id").asString();
