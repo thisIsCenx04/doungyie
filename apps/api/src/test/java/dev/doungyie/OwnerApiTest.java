@@ -50,6 +50,57 @@ class OwnerApiTest {
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
 
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void draftsArePrivateAndOnlyOneConcurrentSaveWins(org.springframework.boot.test.system.CapturedOutput output)
+            throws Exception {
+        String a = owner(), b = owner();
+        long id = recipient(a), foreign = recipient(b);
+        String key = UUID.randomUUID().toString();
+        var draft = Map.of("label", "Gửi B", "recipientId", id, "content", "Chào mùa hè");
+        call(b, "POST", "letters", draft, 404, key);
+        call(a, "POST", "letters", draft, 400);
+        var saved = call(a, "POST", "letters", draft, 201, key);
+        assertEquals(saved, call(a, "POST", "letters", draft, 201, key));
+        assertEquals(1, saved.get("version").asInt());
+        String path = "letters/" + saved.get("id").asString();
+        call(a, "POST", "letters", Map.of("recipientId", id, "label", "C", "content", "new"), 409, key);
+        call(b, "GET", path, null, 404);
+        call(b, "PATCH", path, draft, 404, "\"1\"");
+        call(b, "DELETE", path, null, 404, "\"1\"");
+        call(a, "PATCH", path, Map.of("recipientId", foreign), 404, "\"1\"");
+        call(a, "DELETE", "recipients/" + id, null, 409);
+        call(a, "PATCH", "recipients/" + id, Map.of("email", "changed@example.test"), 409);
+        var list = call(a, "GET", "letters", null, 200);
+        assertEquals(1, list.size());
+        assertFalse(list.get(0).has("content"));
+        assertEquals(0, call(b, "GET", "letters", null, 200).size());
+        assertEquals(0, db.sql("""
+            SELECT LOCATE(CAST(? AS BINARY),ciphertext) FROM letter_contents c
+            JOIN letters l ON l.id=c.letter_id WHERE l.public_id=?
+            """).params("Chào mùa hè", saved.get("id").asString()).query(Integer.class).single());
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var tasks = java.util.stream.Stream.of("first", "second").map(body -> pool.submit(() -> {
+                barrier.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                return call(a, "PATCH", path, Map.of("content", body), 0, "\"1\"");
+            })).toList();
+            var one = tasks.get(0).get();
+            var two = tasks.get(1).get();
+            assertNotEquals(one.has("version"), two.has("version"));
+            assertEquals("CONFLICT", (one.has("version") ? two : one).get("code").asString());
+            var current = call(a, "GET", path, null, 200);
+            assertEquals(2, current.get("version").asInt());
+            assertEquals(one.has("version") ? "first" : "second", current.get("content").asString());
+        }
+        call(a, "DELETE", path, null, 409, "\"1\"");
+        call(a, "DELETE", path, null, 204, "\"2\"");
+        call(a, "GET", path, null, 404);
+        call(a, "DELETE", "recipients/" + id, null, 204);
+        assertFalse(output.getAll().contains("Chào mùa hè"));
+        assertFalse(output.getAll().contains("b@example.test"));
+    }
+
     private String owner() {
         String session = UUID.randomUUID().toString();
         String subject = UUID.randomUUID().toString();
@@ -63,12 +114,17 @@ class OwnerApiTest {
     }
 
     private JsonNode call(String token, String method, String path, Object data, int status) {
+        return call(token, method, path, data, status, null);
+    }
+
+    private JsonNode call(String token, String method, String path, Object data, int status, String condition) {
         var req = RestClient.create().method(HttpMethod.valueOf(method))
             .uri("http://localhost:" + port + "/api/v1/" + path);
         if (token != null) req.headers(h -> h.setBearerAuth(token));
+        if (condition != null) req.header(method.equals("POST") ? "Idempotency-Key" : "If-Match", condition);
         if (data != null) req.contentType(MediaType.APPLICATION_JSON).body(data);
         return req.exchange((request, response) -> {
-            assertEquals(status, response.getStatusCode().value(), method + " " + path);
+            if (status != 0) assertEquals(status, response.getStatusCode().value(), method + " " + path);
             assertTrue(response.getHeaders().getCacheControl().contains("no-store"));
             return status == 204 ? null : json.readTree(response.getBody());
         });
@@ -102,8 +158,8 @@ class OwnerApiTest {
         assertEquals("b@example.test", call(a, "PATCH", path, Map.of("alias", "Bạn B"), 200).get("email").asString());
         assertEquals(0, call(a, "GET", "recipients?after=" + id, null, 200).size());
         assertEquals("Bạn B", call(a, "GET", "recipients?limit=1", null, 200).get(0).get("alias").asString());
-        assertEquals(0, db.sql("SELECT LOCATE('b@example.test',encrypted_contact) FROM recipients WHERE id=?")
-            .param(id).query(Integer.class).single());
+        assertEquals(0, db.sql("SELECT LOCATE(?,encrypted_contact) FROM recipients WHERE id=?")
+            .params("b@example.test", id).query(Integer.class).single());
         call(a, "DELETE", path, null, 204);
         call(a, "DELETE", path, null, 404);
     }

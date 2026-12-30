@@ -99,10 +99,10 @@ class IdentityTest {
             .query(Integer.class).single());
         String session = post("auth/login", credentials, null, 200);
         post(publish, Map.of(), session, 200);
-        String fixture = " WHERE id=(SELECT user_id FROM account_credentials WHERE email='a@example.test')";
-        db.sql("UPDATE users SET email_verified_at=NULL" + fixture).update();
+        String fixture = " WHERE id=(SELECT user_id FROM account_credentials WHERE email=?)";
+        db.sql("UPDATE users SET email_verified_at=NULL" + fixture).param("a@example.test").update();
         post(publish, Map.of(), session, 401);
-        db.sql("UPDATE users SET email_verified_at=UTC_TIMESTAMP()" + fixture).update();
+        db.sql("UPDATE users SET email_verified_at=UTC_TIMESTAMP()" + fixture).param("a@example.test").update();
         post("auth/forgot-password", Map.of("email", "other@example.test"), null, 202);
         post("auth/forgot-password", email, null, 202);
         assertNotEquals(proof.get("token"), inbox.get());

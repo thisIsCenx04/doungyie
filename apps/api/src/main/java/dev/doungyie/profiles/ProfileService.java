@@ -91,6 +91,8 @@ class ProfileService {
                 .params(contact.alias().strip(), owner, id).update();
         }
         if (contact.email() != null) {
+            if (db.sql("SELECT id FROM letters WHERE owner_id=? AND recipient_id=? LIMIT 1 FOR SHARE")
+                .params(owner, id).query(Long.class).optional().isPresent()) throw ApiProblem.conflict();
             if (contact.email().isBlank()) throw ApiProblem.invalid();
             db.sql("UPDATE recipients SET encrypted_contact=? WHERE owner_id=? AND id=?")
                 .params(data.seal(contact.email(), context(owner, ref)), owner, id).update();

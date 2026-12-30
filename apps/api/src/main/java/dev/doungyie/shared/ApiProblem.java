@@ -34,6 +34,7 @@ public class ApiProblem extends RuntimeException {
         }
 
         @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            org.springframework.web.bind.MissingRequestHeaderException.class,
             MethodArgumentTypeMismatchException.class})
         ResponseEntity<Map<String, String>> invalidRequest() {
             return error(invalid());

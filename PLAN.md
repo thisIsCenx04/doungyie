@@ -77,6 +77,12 @@ Giới hạn hiện tại là 30 yêu cầu xác thực mỗi phút theo IP tr�
 
 Test tạo khóa riêng trong bộ nhớ. Khi chạy mysql.it ngoài Docker, thêm DY_OWNER_TEST_URL trỏ đến schema trống riêng theo mẫu jdbc:mysql://127.0.0.1:33863/doungyie_owner_test4, cùng tài khoản test.
 
+### DY-05 · Bản nháp
+
+POST /api/v1/letters nhận Idempotency-Key dạng UUID do client tạo riêng cho mỗi nháp. Gửi lại cùng khóa và dữ liệu khi nháp vẫn ở phiên bản đầu trả cùng thư. Khi nội dung khác hoặc đã chỉnh sửa, server trả 409. Sau khi xóa nháp, khóa không còn được giữ. GET trả ETag của phiên bản. PATCH và DELETE yêu cầu If-Match dạng "1". Khi xung đột, tải lại trước khi chọn nội dung cần giữ.
+
+Nội dung từng phiên bản dùng DY_DATA_KEY với ngữ cảnh chủ, thư và phiên bản. Nhãn hiển thị không mã hóa. Khi người nhận có thư, không được đổi email hoặc xóa liên hệ. Hãy tạo người nhận mới và sửa bản nháp nếu cần chuyển thư.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -325,3 +331,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | DY-02 qua cục bộ trên MySQL 8.0.46 | Maven clean verify với mysql.it qua 2/2. Đã thử schema trống, nâng cấp V001 lên V002 giữ tài khoản giả, chạy lại và kiểm tra riêng tư. HealthTest qua với profile mysql. | Android tạm dừng. DY-01 ở cfd6b48. Chưa có Docker để xác minh MySQL 8.4. Kiểm tra CI qua PR vào dev khi được phép push, sau đó chốt OpenAPI cho DY-03. |
 | 30/12/2026 | DY-03 API qua cục bộ | OpenAPI hợp lệ. Maven clean verify với mysql.it qua 4/4 trên MySQL 8.0.46, gồm V003, HTTP xác thực, chặn phát hành trên route thử và giới hạn yêu cầu. Web typecheck, build, test HTML qua. | Android tạm dừng, thiếu Flutter và Docker. Chờ CI MySQL 8.4. DY-04 chốt hợp đồng hồ sơ và người nhận. Thử lại quyền trên API phát hành thật ở DY-07. |
 | 30/12/2026 | DY-04 API qua cục bộ | V004 danh bạ, hồ sơ và kiểm tra quyền theo phiên. Maven 5/5 MySQL 8.0.46 và 1 test mã hóa riêng qua. OpenAPI, npm ci, typecheck, build, test HTML qua. | DY-05 gắn khóa ngoại và thử chặn xóa người nhận có thư. Chưa thử MySQL 8.4 và Flutter. Android tạm dừng. |
+| 30/12/2026 | DY-05 API qua cục bộ | V005, Maven 7/7 MySQL 8.0.46. Hai lần lưu đồng thời chỉ một thành công, thử lại không nhân đôi, chặn truy cập chéo và xóa liên hệ đang dùng. Test log từng đỏ, sau sửa không thấy chuỗi mẫu. OpenAPI, web typecheck, build và HTML qua. | DY-06 bảo vệ quyền nhận. Chưa chạy Flutter, CI MySQL 8.4. |

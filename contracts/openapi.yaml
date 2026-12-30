@@ -200,6 +200,83 @@ paths:
           description: Success
         default:
           $ref: '#/components/responses/OwnerError'
+  /api/v1/letters:
+    get:
+      operationId: listLetters
+      security: [{bearer: []}]
+      parameters:
+        - {in: query, name: after, schema: {type: string, format: uuid}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/LetterSummary'}}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    post:
+      operationId: createDraft
+      security: [{bearer: []}]
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewDraft'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}:
+    get:
+      operationId: getLetter
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    patch:
+      operationId: saveDraft
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DraftEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: deleteDraft
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+      responses:
+        '204':
+          description: Success
+        default:
+          $ref: '#/components/responses/OwnerError'
 components:
   securitySchemes:
     bearer:
@@ -229,6 +306,34 @@ components:
               requestId:
                 type: string
   schemas:
+    DraftEdit:
+      type: object
+      minProperties: 1
+      properties:
+        recipientId: {type: integer, format: int64, minimum: 1}
+        label: {type: string, minLength: 1, maxLength: 120}
+        content: {type: string, maxLength: 20000}
+    NewDraft:
+      allOf:
+        - $ref: '#/components/schemas/DraftEdit'
+        - type: object
+          required: [recipientId, label, content]
+    LetterSummary:
+      type: object
+      required: [id, recipientId, label, state, version]
+      properties:
+        id: {type: string, format: uuid}
+        recipientId: {type: integer, format: int64}
+        label: {type: string}
+        state: {type: string}
+        version: {type: integer, format: int64}
+    Draft:
+      allOf:
+        - $ref: '#/components/schemas/LetterSummary'
+        - type: object
+          required: [content]
+          properties:
+            content: {type: string}
     ProfileEdit:
       type: object
       minProperties: 1

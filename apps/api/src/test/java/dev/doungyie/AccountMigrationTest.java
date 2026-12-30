@@ -32,7 +32,7 @@ class AccountMigrationTest {
             String fixture = "INSERT INTO users(identity_subject) VALUES ('fixture-a')";
             sql.executeUpdate(fixture);
             var flyway = Flyway.configure().dataSource(url, user, password).load();
-            assertEquals(3, flyway.migrate().migrationsExecuted);
+            assertEquals(4, flyway.migrate().migrationsExecuted);
             assertEquals(0, flyway.migrate().migrationsExecuted);
             assertThrows(SQLIntegrityConstraintViolationException.class, () -> sql.executeUpdate(fixture));
             sql.executeUpdate("INSERT INTO user_profiles(user_id, public_code, display_name) "
