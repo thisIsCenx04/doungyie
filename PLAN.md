@@ -71,6 +71,12 @@ Chỉ dùng dữ liệu giả. LocalInbox giữ tối đa 100 tin trong bộ nh�
 
 Giới hạn hiện tại là 30 yêu cầu xác thực mỗi phút theo IP trực tiếp trên một tiến trình. Trước khi đưa lên staging cần thay hộp thư giả, kiểm tra giới hạn sau proxy và thiết lập dọn token hết hạn. Web cần cổng cùng origin, cookie bảo mật và kiểm tra CSRF khi tích hợp. Đường dẫn phát hành hiện chỉ tồn tại trong test.
 
+### DY-04 · Hồ sơ và danh bạ
+
+Đặt DY_DATA_KEY bằng khóa ngẫu nhiên 32 byte mã hóa Base64 chuẩn, giữ ổn định trong kho bí mật ngoài Git và DB. Mất khóa sẽ không đọc lại được dữ liệu. Khi thiếu khóa, thao tác cần mã hóa hay giải mã trả 503. Email người nhận được mã hóa AES-GCM, gắn với chủ và mã liên hệ. Biệt danh chỉ dùng làm nhãn, không điền địa chỉ liên hệ vào nhãn.
+
+Test tạo khóa riêng trong bộ nhớ. Khi chạy mysql.it ngoài Docker, thêm DY_OWNER_TEST_URL trỏ đến schema trống riêng theo mẫu jdbc:mysql://127.0.0.1:33863/doungyie_owner_test4, cùng tài khoản test.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -318,3 +324,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | Khởi tạo | mvn verify, Next build, typecheck, test HTML, dart analyze và Flutter widget test đã qua. Chưa chạy CI hoặc thiết bị thật | DY-01, xác minh CI và thiết bị trước khi bắt đầu lưu dữ liệu |
 | 30/12/2026 | DY-02 qua cục bộ trên MySQL 8.0.46 | Maven clean verify với mysql.it qua 2/2. Đã thử schema trống, nâng cấp V001 lên V002 giữ tài khoản giả, chạy lại và kiểm tra riêng tư. HealthTest qua với profile mysql. | Android tạm dừng. DY-01 ở cfd6b48. Chưa có Docker để xác minh MySQL 8.4. Kiểm tra CI qua PR vào dev khi được phép push, sau đó chốt OpenAPI cho DY-03. |
 | 30/12/2026 | DY-03 API qua cục bộ | OpenAPI hợp lệ. Maven clean verify với mysql.it qua 4/4 trên MySQL 8.0.46, gồm V003, HTTP xác thực, chặn phát hành trên route thử và giới hạn yêu cầu. Web typecheck, build, test HTML qua. | Android tạm dừng, thiếu Flutter và Docker. Chờ CI MySQL 8.4. DY-04 chốt hợp đồng hồ sơ và người nhận. Thử lại quyền trên API phát hành thật ở DY-07. |
+| 30/12/2026 | DY-04 API qua cục bộ | V004 danh bạ, hồ sơ và kiểm tra quyền theo phiên. Maven 5/5 MySQL 8.0.46 và 1 test mã hóa riêng qua. OpenAPI, npm ci, typecheck, build, test HTML qua. | DY-05 gắn khóa ngoại và thử chặn xóa người nhận có thư. Chưa thử MySQL 8.4 và Flutter. Android tạm dừng. |

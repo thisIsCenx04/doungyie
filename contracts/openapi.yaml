@@ -112,12 +112,110 @@ paths:
           description: Completed
         default:
           $ref: '#/components/responses/AuthError'
+  /api/v1/me/profile:
+    get:
+      operationId: myProfile
+      security: [{bearer: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Profile'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    patch:
+      operationId: editProfile
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Profile'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/recipients:
+    get:
+      operationId: listRecipients
+      security: [{bearer: []}]
+      parameters:
+        - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Recipient'}}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    post:
+      operationId: createRecipient
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Contact'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recipient'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/recipients/{id}:
+    patch:
+      operationId: editRecipient
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContactEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recipient'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: deleteRecipient
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      responses:
+        '204':
+          description: Success
+        default:
+          $ref: '#/components/responses/OwnerError'
 components:
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
   responses:
+    OwnerError:
+      description: Invalid request (400), unauthorized (401), unavailable resource (404), conflict (409), or encryption unavailable (503)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, requestId]
+            properties:
+              code: {type: string}
+              requestId: {type: string}
     AuthError:
       description: Invalid request (400), invalid credentials or session (401), or rate limit (429)
       content:
@@ -131,6 +229,37 @@ components:
               requestId:
                 type: string
   schemas:
+    ProfileEdit:
+      type: object
+      minProperties: 1
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 120}
+        lookupOptIn: {type: boolean}
+    Profile:
+      type: object
+      required: [publicCode, displayName, lookupOptIn]
+      properties:
+        publicCode: {type: string, nullable: true}
+        displayName: {type: string, nullable: true}
+        lookupOptIn: {type: boolean}
+    ContactEdit:
+      type: object
+      minProperties: 1
+      properties:
+        alias: {type: string, minLength: 1, maxLength: 100}
+        email: {type: string, format: email, maxLength: 254}
+    Contact:
+      allOf:
+        - $ref: '#/components/schemas/ContactEdit'
+        - type: object
+          required: [alias, email]
+    Recipient:
+      allOf:
+        - $ref: '#/components/schemas/Contact'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: integer, format: int64}
     Address:
       type: object
       required: [email]
