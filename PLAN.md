@@ -296,3 +296,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | Ngày | Hạng mục | Bằng chứng | Việc tiếp theo |
 |---|---|---|---|
 | 30/12/2026 | Khởi tạo | mvn verify, Next build, typecheck, test HTML, dart analyze và Flutter widget test đã qua. Chưa chạy CI hoặc thiết bị thật | DY-01, xác minh CI và thiết bị trước khi bắt đầu lưu dữ liệu |
+| 30/12/2026 | DY-01 đang làm | [CI main](https://github.com/thisIsCenx04/doungyie/actions/runs/52744023528) xanh. Chốt dev.doungyie.doungyie cho Android/iOS, test định danh và HTML qua. Web typecheck, build và thử B–F trên Chrome với HTML đã build và CSS nguồn qua ở 360/390/768/1440 px. Đã tạo [bối cảnh Impeccable](PRODUCT.md). | Tạm dừng Android từ 30/12/2026. Hoãn cài SDK và thử B–F trên máy ảo đến khi tiếp tục Android. Web và API có thể tiếp tục độc lập. Còn xác minh CI nhánh qua PR vào dev khi được phép push. Flutter analyze và widget test mới chưa chạy cục bộ. |
