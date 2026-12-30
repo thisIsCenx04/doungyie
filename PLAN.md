@@ -89,6 +89,12 @@ Sau khi soạn xong, gọi PUT /api/v1/letters/{id}/access với If-Match. Thao 
 
 Thử thách tồn tại 5 phút. Sau 5 lỗi trong 15 phút, giới hạn theo nguồn và thử thách. Chờ 60 giây khi gửi lại OTP. Chỉ dùng một tiến trình phát triển, các nhóm giới hạn nguồn và đích dùng giá trị ngẫu nhiên cục bộ, thay đổi khi khởi động lại. Trước staging cần giới hạn dùng chung giữa các tiến trình và kiểm tra tải.
 
+### DY-07 · Phát hành thử
+
+POST publish và revoke nhận If-Match theo phiên bản thư và Idempotency-Key dạng UUID riêng cho từng thao tác trên từng thư. Chỉ phát hành khi đã có cấu hình quyền nhận khớp phiên bản. Chọn DIRECT hoặc SCHEDULED cùng PUBLIC hay PRIVATE. Lịch cần mốc UTC trong tương lai chính xác tới microsecond và múi giờ IANA. Bản đã hẹn không cho sửa. Thu hồi để dừng và tạo nháp khác nếu muốn thay người nhận.
+
+Chạy với profile mysql,release-worker để kiểm tra lịch mỗi 10 giây. Nếu chỉ bật mysql, lịch chờ worker. Sự kiện gửi nằm trong notification_outbox cùng giao dịch, không có nội dung hay địa chỉ. Chưa nối nhà cung cấp. Khi thu hồi, sự kiện đang chờ bị hủy.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -339,3 +345,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | DY-04 API qua cục bộ | V004 danh bạ, hồ sơ và kiểm tra quyền theo phiên. Maven 5/5 MySQL 8.0.46 và 1 test mã hóa riêng qua. OpenAPI, npm ci, typecheck, build, test HTML qua. | DY-05 gắn khóa ngoại và thử chặn xóa người nhận có thư. Chưa thử MySQL 8.4 và Flutter. Android tạm dừng. |
 | 30/12/2026 | DY-05 API qua cục bộ | V005, Maven 7/7 MySQL 8.0.46. Hai lần lưu đồng thời chỉ một thành công, thử lại không nhân đôi, chặn truy cập chéo và xóa liên hệ đang dùng. Test log từng đỏ, sau sửa không thấy chuỗi mẫu. OpenAPI, web typecheck, build và HTML qua. | DY-06 bảo vệ quyền nhận. Chưa chạy Flutter, CI MySQL 8.4. |
 | 30/12/2026 | DY-06 API chủ thư và dịch vụ xác thực qua cục bộ | V006, Maven 10/10 MySQL 8.0.46, OTP đồng thời chỉ một thành công, kiểm tra Unicode, hết hạn, gửi lại, mã riêng và giới hạn. Quét log mẫu sạch. OpenAPI và web qua. | DY-07 thay trạng thái giả bằng luồng phát hành. DY-08 nối HTTP cho khách. Chưa chạy Flutter và CI MySQL 8.4. |
+| 30/12/2026 | DY-07 API qua cục bộ | V007, Maven 11/11 MySQL 8.0.46, API phát hành thật, thử trước giờ và đúng giờ UTC, hai worker chỉ tạo một sự kiện, thu hồi chặn thử thách. OpenAPI và web qua. | DY-08 tra cứu, phiên đọc. Chưa chạy Flutter, CI MySQL 8.4 hay gửi email thật. |

@@ -50,6 +50,52 @@ class OwnerApiTest {
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
 
+    @Autowired dev.doungyie.release.ReleaseService releaseService;
+
+    @Test
+    void releasesOnceAtUtcBoundaryAndRevocationStopsAccess() throws Exception {
+        String session = owner();
+        var at = clock.instant().plusSeconds(120).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var draft = Map.of("recipientId", recipient(session), "label", "Gửi B", "content", "scheduled fixture");
+        String id = call(session, "POST", "letters", draft, 201, UUID.randomUUID().toString()).get("id").asString();
+        String path = "letters/" + id;
+        var settings = Map.of("method", "CODE", "question", "Q", "answers", java.util.List.of("A"),
+            "ignoreCase", false, "ignoreAccents", false);
+        call(session, "PUT", path + "/access", settings, 200, "\"1\"");
+        String key = UUID.randomUUID().toString();
+        var schedule = Map.of("mode", "SCHEDULED", "visibility", "PUBLIC", "releaseAt", at.toString(),
+            "timezone", "Asia/Ho_Chi_Minh");
+        call(session, "POST", path + "/publish", Map.of("mode", "SCHEDULED", "visibility", "PUBLIC"), 400, key);
+        assertEquals("ARMED", call(session, "POST", path + "/publish", schedule, 200, key).get("state").asString());
+        call(session, "PATCH", path, Map.of("label", "X"), 409, "\"2\"");
+        org.mockito.Mockito.when(clock.instant()).thenReturn(at.minusNanos(1000));
+        assertEquals(0, releaseService.releaseDue());
+        assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "test"));
+        org.mockito.Mockito.when(clock.instant()).thenReturn(at);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var barrier = new java.util.concurrent.CyclicBarrier(2);
+            java.util.concurrent.Callable<Integer> task = () -> {
+                barrier.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                return releaseService.releaseDue();
+            };
+            var first = pool.submit(task);
+            var second = pool.submit(task);
+            assertEquals(1, first.get() + second.get());
+        }
+        assertEquals(0, releaseService.releaseDue());
+        assertEquals(1, db.sql("""
+            SELECT COUNT(*) FROM notification_outbox n JOIN letters l ON l.id=n.letter_id WHERE public_id=?
+            """).param(id).query(Integer.class).single());
+        String challenge = access.start(id, "test");
+        String revokeKey = UUID.randomUUID().toString();
+        call(owner(), "POST", path + "/revoke", null, 404, revokeKey);
+        call(session, "POST", path + "/revoke", null, 200, revokeKey);
+        call(session, "POST", path + "/revoke", null, 200, revokeKey);
+        assertNull(access.verify(challenge, "anything", "test"));
+        assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "test"));
+        assertEquals("REVOKED", call(session, "GET", path, null, 200).get("state").asString());
+    }
+
     @Autowired dev.doungyie.access.AccessChecks access;
     @org.springframework.test.context.bean.override.mockito.MockitoBean dev.doungyie.access.OtpMail otpMail;
     @org.springframework.test.context.bean.override.mockito.MockitoBean java.time.Clock clock;
@@ -70,7 +116,13 @@ class OwnerApiTest {
         assertEquals(2, result.get("version").asInt());
         call(session, "PUT", path, settings, 409, "\"1\"");
         assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "source"));
-        db.sql("UPDATE letters SET state='RELEASED' WHERE public_id=?").param(id).update();
+        String publish = "letters/" + id + "/publish";
+        String key = UUID.randomUUID().toString();
+        var release = Map.of("mode", "DIRECT", "visibility", "PRIVATE");
+        call(owner(), "POST", publish, release, 404, key);
+        assertEquals("RELEASED", call(session, "POST", publish, release, 200, key).get("state").asString());
+        call(session, "POST", publish, release, 200, key);
+        call(session, "POST", publish, release, 409, UUID.randomUUID().toString());
         if ("CODE".equals(method)) {
             String limited = access.start(id, "another");
             for (int i = 0; i < 5; i++) assertNull(access.verify(limited, "wrong", "another"));
@@ -200,6 +252,7 @@ class OwnerApiTest {
             .uri("http://localhost:" + port + "/api/v1/" + path);
         if (token != null) req.headers(h -> h.setBearerAuth(token));
         if (condition != null) req.header(method.equals("POST") ? "Idempotency-Key" : "If-Match", condition);
+        if (path.endsWith("/publish") || path.endsWith("/revoke")) req.header("If-Match", "\"2\"");
         if (data != null) req.contentType(MediaType.APPLICATION_JSON).body(data);
         return req.exchange((request, response) -> {
             if (status != 0) assertEquals(status, response.getStatusCode().value(), method + " " + path);

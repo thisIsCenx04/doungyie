@@ -10,15 +10,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.mysql.MySQLContainer;
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,13 +24,7 @@ import static org.mockito.Mockito.*;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("mysql")
 @EnabledIfSystemProperty(named = "mysql.it", matches = "true")
-@Import(IdentityTest.PublishProbe.class)
 class IdentityTest {
-    @RestController
-    static class PublishProbe {
-        @PostMapping("/api/v1/letters/sample/publish")
-        void publish() {}
-    }
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry properties) {
@@ -83,7 +74,7 @@ class IdentityTest {
         var email = Map.of("email", "A@example.test");
         String password = "example password";
         var credentials = Map.of("email", "a@example.test", "password", password);
-        String publish = "letters/sample/publish";
+        String publish = "letters/00000000-0000-0000-0000-000000000000/publish";
         post("auth/register", Map.of("email", "invalid"), null, 400);
         post("auth/register", email, null, 202);
         var proof = Map.of("token", inbox.get(), "password", password);
@@ -98,7 +89,7 @@ class IdentityTest {
         assertEquals(1, db.sql("SELECT COUNT(*) FROM user_settings WHERE lookup_opt_in=0")
             .query(Integer.class).single());
         String session = post("auth/login", credentials, null, 200);
-        post(publish, Map.of(), session, 200);
+        post(publish, Map.of(), session, 400);
         String fixture = " WHERE id=(SELECT user_id FROM account_credentials WHERE email=?)";
         db.sql("UPDATE users SET email_verified_at=NULL" + fixture).param("a@example.test").update();
         post(publish, Map.of(), session, 401);

@@ -297,6 +297,43 @@ paths:
               schema: {$ref: '#/components/schemas/AccessResult'}
         default:
           $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/publish:
+    post:
+      operationId: publish
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Publish'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Publication'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/revoke:
+    post:
+      operationId: revoke
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Publication'}
+        default:
+          $ref: '#/components/responses/OwnerError'
 components:
   securitySchemes:
     bearer:
@@ -326,6 +363,21 @@ components:
               requestId:
                 type: string
   schemas:
+    Publish:
+      type: object
+      required: [mode, visibility]
+      description: SCHEDULED requires a future UTC instant and IANA time zone. DIRECT forbids both.
+      properties:
+        mode: {type: string, enum: [DIRECT, SCHEDULED]}
+        visibility: {type: string, enum: [PRIVATE, PUBLIC]}
+        releaseAt: {type: string, format: date-time}
+        timezone: {type: string, maxLength: 64}
+    Publication:
+      type: object
+      required: [state, version]
+      properties:
+        state: {type: string, enum: [ARMED, RELEASED, REVOKED]}
+        version: {type: integer, format: int64}
     AccessSettings:
       type: object
       required: [method, question, answers, ignoreCase, ignoreAccents]
