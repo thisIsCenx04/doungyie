@@ -1,0 +1,10 @@
+body{margin:0;background:#faf6ed;color:#203c37;font:1.05rem/1.55 system-ui}
+main{max-width:42rem;margin:auto;padding:4vh 6vw}
+header,summary{display:flex;justify-content:space-between;align-items:center}
+header{font:bold 1.6rem Georgia,serif;color:#28594c}
+h1{font:normal clamp(2.6rem,7vw,5rem)/1.06 Georgia,serif;letter-spacing:-.035em;margin:9vh 0 1rem}
+p{max-width:33rem;margin:0 0 2rem}
+details{border-top:1px solid #b8c3ba}
+summary{cursor:pointer;padding:1rem 0;font-weight:600}
+summary:hover{color:#844b30}
+span,small{font:normal .9rem system-ui;color:#765136}
