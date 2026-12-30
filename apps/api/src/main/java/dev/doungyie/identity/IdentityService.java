@@ -117,12 +117,15 @@ class IdentityService {
         return issue(account.get().id(), "SESSION", 3600);
     }
 
-    Optional<Long> authenticate(String token) {
+    record Session(long id, boolean support) {}
+
+    Optional<Session> authenticate(String token) {
         return db.sql("""
-            SELECT u.id FROM account_tokens t JOIN users u ON t.user_id=u.id
+            SELECT u.id, o.user_id IS NOT NULL FROM account_tokens t JOIN users u ON t.user_id=u.id
+            LEFT JOIN support_operators o ON o.user_id=u.id
             WHERE t.token_hash=? AND t.purpose='SESSION' AND t.expires_at>?
             AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL
-            """).params(digest(token), now()).query(Long.class).optional();
+            """).params(digest(token), now()).query((r,i) -> new Session(r.getLong(1),r.getBoolean(2))).optional();
     }
 
     void logout(String token) {

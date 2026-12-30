@@ -6,7 +6,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 type Label = {ref: string; label: string};
 type Directory = {displayName: string; letters: Label[]};
 type Letter = {attachments:Attachment[]; label: string; content: string};
-type Action = 'lookup' | 'start' | 'verify' | 'answer' | 'read' | 'close';
+type Action = 'lookup' | 'start' | 'verify' | 'answer' | 'read' | 'close' | 'report';
 type Screen = 'lookup' | 'list' | 'verify' | 'answer' | 'read' | 'closing';
 
 async function request(action: Action, value = '', id = '') {
@@ -63,7 +63,9 @@ export default function Home() {
     try {
       const data = await request(action, value, challenge);
       if (current !== sequence.current) return;
-      if (action === 'lookup') {
+      if (action === 'report') {
+        setNotice('Đã gửi báo cáo cho bộ phận hỗ trợ.');
+      } else if (action === 'lookup') {
         setDirectory(data);
         setScreen('list');
       } else if (action === 'start') {
@@ -85,7 +87,7 @@ export default function Home() {
       }
     } catch (status) {
       if (current === sequence.current) {
-        if (reading.current) {
+        if (reading.current && (action !== 'report' || status === 401)) {
           reading.current = false;
           void request('close').catch(() => {});
           clear();
@@ -206,6 +208,11 @@ export default function Home() {
       <Media items={letter.attachments}/>
       <button type="button" onClick={close}>Đóng thư</button>
       <p className="hint">Hãy đóng thư trước khi rời máy dùng chung.</p>
+      <details>
+        <summary>Thư này không dành cho bạn?</summary>
+        <p>Bạn có thể báo nhầm người nhận. Bộ phận hỗ trợ chỉ nhận mã báo cáo và thời điểm gửi.</p>
+        <button className="back" disabled={busy} onClick={()=>submit('report')}>Báo nhầm người nhận</button>
+      </details>
     </>}
     <div role="status">{busy ? 'Đang xử lý…' : notice}</div>
     {error && <p role="alert">{error}</p>}

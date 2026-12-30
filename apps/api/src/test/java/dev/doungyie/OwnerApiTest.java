@@ -131,6 +131,7 @@ class OwnerApiTest {
         String otherFile = "letters/" + second + "/attachments/" + different;
         assertTrue(call(other,"DELETE",otherFile,null,200,"\"2\"").get("attachments").isEmpty());
         file(other,otherFile,404);
+        call(token,"POST","reading-session/reports",null,204);
         assertArrayEquals(bytes,file(token,guestFile,200));
         call(a,"POST",path+"/revoke",null,200,UUID.randomUUID().toString(),3);
         file(token,guestFile,401);
@@ -417,6 +418,71 @@ class OwnerApiTest {
         assertFalse(output.getAll().contains("b@example.test"));
     }
 
+    private String operator() {
+        String staff = owner();
+        db.sql("""
+            INSERT INTO support_operators(user_id)
+            SELECT user_id FROM account_tokens WHERE token_hash=UNHEX(SHA2(?,256))
+            """).param(staff).update();
+        return staff;
+    }
+
+    @Test
+    void supportHoldsBlockScheduledReleaseAndLimitBulkChanges() {
+        String staff = operator(), sender = owner();
+        var at = clock.instant().plusSeconds(120).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var draft = Map.of("recipientId",recipient(sender),"label","B","content","private");
+        var policy = Map.of("method","CODE","question","Q","answers",java.util.List.of("A"),
+            "ignoreCase",false,"ignoreAccents",false);
+        var schedule = Map.of("mode","SCHEDULED","visibility","PRIVATE","releaseAt",at.toString(),
+            "timezone","Asia/Ho_Chi_Minh");
+        String retry = "";
+        for (int i=0;i<11;i++) {
+            String ref = call(sender,"POST","letters",draft,201,UUID.randomUUID().toString()).get("id").asString();
+            String path = "letters/" + ref;
+            call(sender,"PUT",path+"/access",policy,200,"\"1\"");
+            call(sender,"POST",path+"/publish",schedule,200,UUID.randomUUID().toString());
+            call(sender,"POST",path+"/reports",null,204);
+            String report = db.sql("""
+                SELECT r.id FROM delivery_reports r JOIN letters l ON r.letter_id=l.id WHERE l.public_id=?
+                """).param(ref).query(String.class).single();
+            retry = "support/reports/" + report + "/pause";
+            call(staff,"POST",retry,null,i==10 ? 429 : 204);
+        }
+        org.mockito.Mockito.when(clock.instant()).thenReturn(at);
+        assertEquals(1,releaseService.releaseDue());
+        org.mockito.Mockito.when(clock.instant()).thenReturn(at.plusSeconds(900));
+        call(staff,"POST",retry,null,204);
+    }
+
+    @Test
+    void supportCanOnlyPauseReportedLetters() {
+        String staff = operator(), sender = owner();
+        String id = protectedDraft(sender,"OTP");
+        String path = "letters/" + id;
+        String reports = "support/reports";
+        call(staff,"GET",path,null,403);
+        call(staff,"GET","letters",null,403);
+        call(sender,"GET",reports,null,403);
+        call(owner(),"POST",path+"/reports",null,404);
+        call(sender,"POST",path+"/reports",null,204);
+        call(sender,"POST",path+"/reports",null,204);
+        var queue = call(staff,"GET",reports,null,200);
+        var report = queue.valueStream().filter(r -> "OWNER".equals(r.get("source").asString())).findFirst().orElseThrow();
+        assertEquals(3,report.size());
+        assertFalse(report.toString().contains(id));
+        String pause = reports + "/" + report.get("id").asString() + "/pause";
+        call(sender,"POST",pause,null,403);
+        call(staff,"POST",pause,null,204);
+        call(staff,"POST",pause,null,204);
+        assertEquals("PAUSED",call(sender,"GET",path,null,200).get("state").asString());
+        assertThrows(dev.doungyie.shared.ApiProblem.class,()->access.start(id,"test"));
+        assertEquals("CANCELLED",db.sql("""
+            SELECT status FROM notification_outbox n JOIN letters l ON n.letter_id=l.id WHERE l.public_id=?
+            """).param(id).query(String.class).single());
+        call(sender,"POST",path+"/revoke",null,200,UUID.randomUUID().toString());
+    }
+
     private String owner() {
         String session = UUID.randomUUID().toString();
         String subject = UUID.randomUUID().toString();
@@ -438,7 +504,8 @@ class OwnerApiTest {
     }
 
     private JsonNode call(String token, String method, String path, Object data, int status, String condition, int version) {
-        var req = RestClient.create().method(HttpMethod.valueOf(method))
+        var req = RestClient.builder().requestFactory(new org.springframework.http.client.JdkClientHttpRequestFactory())
+            .build().method(HttpMethod.valueOf(method))
             .uri("http://localhost:" + port + "/api/v1/" + path);
         if (token != null && path.startsWith("reading-session")) req.header("X-Reading-Token", token);
         else if (token != null) req.headers(h -> h.setBearerAuth(token));

@@ -9,6 +9,53 @@ info:
     Resetting a password revokes every session. Logout revokes the current session.
   version: 0.1.0
 paths:
+  /api/v1/reading-session/reports:
+    post:
+      operationId: reportReading
+      security: [{reading: []}]
+      responses:
+        '204': {description: Wrong recipient report accepted once per letter}
+        default: {$ref: '#/components/responses/OwnerError'}
+  /api/v1/letters/{id}/reports:
+    post:
+      operationId: reportDelivery
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Owner requests review of a scheduled or released letter}
+        default: {$ref: '#/components/responses/OwnerError'}
+  /api/v1/support/reports:
+    get:
+      operationId: pendingReports
+      security: [{bearer: []}]
+      responses:
+        '200':
+          description: Support only. Oldest 100 pending reports without letter or user identifiers.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, source, reportedAt]
+                  properties:
+                    id: {type: string, format: uuid}
+                    source: {type: string, enum: [OWNER, READER]}
+                    reportedAt: {type: string, format: date-time}
+        '403': {description: Support role required}
+        default: {$ref: '#/components/responses/OwnerError'}
+  /api/v1/support/reports/{id}/pause:
+    post:
+      operationId: pauseReportedLetter
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Release paused and sessions revoked}
+        '403': {description: Support role required}
+        '429': {description: Maximum ten pauses per operator per fifteen minutes}
+        default: {$ref: '#/components/responses/OwnerError'}
   /api/v1/letters/{id}/attachments:
     post:
       operationId: attachFile
@@ -107,7 +154,7 @@ paths:
                   type: object
                   required: [event, reference, occurredAt]
                   properties:
-                    event: {type: string, enum: [CREATED, UPDATED, ARMED, RELEASED, OPENED, REVOKED, DELETED]}
+                    event: {type: string, enum: [CREATED, UPDATED, ARMED, RELEASED, PAUSED, OPENED, REVOKED, DELETED]}
                     reference: {type: string, description: Last eight characters of the public letter reference}
                     occurredAt: {type: string, format: date-time}
         default:
@@ -640,7 +687,7 @@ components:
       type: object
       required: [state, version]
       properties:
-        state: {type: string, enum: [ARMED, RELEASED, REVOKED]}
+        state: {type: string, enum: [ARMED, RELEASED, PAUSED, REVOKED]}
         version: {type: integer, format: int64}
     AccessSettings:
       type: object

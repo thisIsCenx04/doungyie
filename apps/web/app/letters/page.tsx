@@ -154,9 +154,19 @@ export default function Sender() {
         <article>{draft.content}</article>
         <Media items={draft.attachments} letter={draft.id}/>
         {draft.state!=='REVOKED' && <>
+          {draft.state==='PAUSED' ? <p>Hỗ trợ đã tạm dừng thư. Người nhận không thể mở thư lúc này.</p> : <>
           <label>Liên kết dành cho người nhận<input readOnly onFocus={e=>e.target.select()}
             value={location.origin + '/#letter=' + draft.id}/></label>
           <p>Gửi mã riêng qua một kênh khác. Người nhận chỉ có thể xác thực khi thư được phép mở.</p>
+          <details>
+            <summary>Gửi báo cáo cho hỗ trợ</summary>
+            <p>Báo cáo không tự dừng gửi thư. Nếu cần dừng ngay, hãy thu hồi thư.</p>
+            <button className="back" onClick={()=>run(async()=>{
+              await api('report',{id:draft.id});
+              setNotice('Đã gửi báo cáo cho bộ phận hỗ trợ.');
+            })}>Yêu cầu kiểm tra</button>
+          </details>
+          </>}
           {!confirm ? <button onClick={()=>setConfirm(true)}>Thu hồi</button> : <>
             <p>Thu hồi sẽ dừng lịch và đóng các phiên đọc. Bạn không thể lấy lại bản người nhận đã lưu.</p>
             <button onClick={()=>run(async()=>{

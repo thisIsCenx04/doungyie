@@ -36,7 +36,7 @@ export function message(status:unknown) {
 }
 
 export const labels:Record<string,string> = {
-  CREATED:'Đã tạo nháp', UPDATED:'Đã cập nhật', DRAFT:'Bản nháp', ARMED:'Đã hẹn',
+  CREATED:'Đã tạo nháp', UPDATED:'Đã cập nhật', DRAFT:'Bản nháp', ARMED:'Đã hẹn', PAUSED:'Đã tạm dừng',
   RELEASED:'Đã cho phép mở', REVOKED:'Đã thu hồi', OPENED:'Đã mở lần đầu', DELETED:'Đã xóa nháp'
 };
 
