@@ -105,6 +105,7 @@ class OwnerApiTest {
         upload(a, ref, 1, png, 503);
         assertTrue(cloud.isEmpty());
         fakeCloud();
+        org.mockito.Mockito.when(scanner.skipped()).thenReturn(true);
         var saved = upload(a, ref, 1, png, 200);
         assertEquals(2, saved.get("version").asInt());
         assertEquals(1,cloud.size());
@@ -112,6 +113,8 @@ class OwnerApiTest {
         upload(a, ref, 1, png, 409);
         var attachment = saved.get("attachments").get(0);
         String fileId = attachment.get("id").asString();
+        assertEquals("SKIPPED_LOCAL",db.sql("SELECT scan_status FROM letter_attachments WHERE public_id=?")
+            .param(fileId).query(String.class).single());
         assertEquals(3, attachment.size());
         String path = "letters/" + ref;
         String ownerFile = path + "/attachments/" + fileId;
@@ -135,6 +138,9 @@ class OwnerApiTest {
         file(other,otherFile,404);
         call(token,"POST","reading-session/reports",null,204);
         assertArrayEquals(bytes,file(token,guestFile,200));
+        org.mockito.Mockito.when(scanner.skipped()).thenReturn(false);
+        org.mockito.Mockito.doThrow(dev.doungyie.shared.ApiProblem.invalid()).when(scanner).scan(org.mockito.Mockito.any());
+        file(token,guestFile,400);
         call(a,"POST",path+"/revoke",null,200,UUID.randomUUID().toString(),3);
         file(token,guestFile,401);
     }

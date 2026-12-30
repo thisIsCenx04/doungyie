@@ -25,6 +25,12 @@ class MediaFiles {
 
     MediaFiles(MediaScanner scanner) { this.scanner = scanner; }
 
+    boolean skipped() { return scanner.skipped(); }
+
+    void scanPreviouslySkipped(byte[] bytes) {
+        if (!scanner.skipped()) scanner.scan(bytes);
+    }
+
     byte[] prepare(InputStream stream, String type) {
         if (type == null || !Set.of("image/jpeg","image/png","audio/mpeg","audio/wav").contains(type))
             throw ApiProblem.invalid();

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 public interface MediaScanner {
     void scan(byte[] data);
+    default boolean skipped() { return false; }
 }
 
 @Component
@@ -19,13 +20,24 @@ public interface MediaScanner {
 class ClamScanner implements MediaScanner {
     private final String host;
     private final int port;
+    private final boolean skip;
 
-    ClamScanner(@Value("${CLAMD_HOST:}") String host, @Value("${CLAMD_PORT:3310}") int port) {
+    ClamScanner(@Value("${CLAMD_HOST:}") String host, @Value("${CLAMD_PORT:3310}") int port,
+                @Value("${DY_LOCAL_SKIP_CLAMAV:false}") boolean skip,
+                @Value("${server.address:}") String bind) {
+        if (skip && !"127.0.0.1".equals(bind))
+            throw new IllegalStateException("Skipping ClamAV requires server.address=127.0.0.1");
+        if (skip) System.getLogger(ClamScanner.class.getName()).log(System.Logger.Level.WARNING,
+            "Local development only: ClamAV scanning disabled. Use trusted test files only.");
+        this.skip = skip;
         this.host = host;
         this.port = port;
     }
 
+    public boolean skipped() { return skip; }
+
     public void scan(byte[] data) {
+        if (skip) return;
         if (host.isBlank()) throw new ApiProblem(503, "SCAN_UNAVAILABLE");
         try (var socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, port), 3000);
