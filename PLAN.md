@@ -125,6 +125,12 @@ V011 thêm delivery_reports và support_operators, mặc định chưa cấp quy
 
 GET /api/v1/support/reports trả tối đa 100 báo cáo cũ nhất đang chờ với mã báo cáo, nguồn và giờ UTC. POST /api/v1/support/reports/{id}/pause chỉ nhận mã báo cáo. Giới hạn 10 lần tạm dừng mỗi nhân viên trong 15 phút. Ghi nhận người xử lý và thời gian, chuyển sang PAUSED, hủy thông báo chờ, vô hiệu thử thách và phiên đọc trong một giao dịch. Chủ thư thấy thay đổi trong lịch sử và vẫn thu hồi được. Hỗ trợ không có quyền tự mở lại. Trước beta cần thống nhất quy trình duyệt mở lại và thời hạn giữ nhật ký.
 
+### DY-15 — Diễn tập AT-10 trên dữ liệu giả
+
+Dùng MySQL thử nghiệm riêng tại 127.0.0.1, Java 21, Maven và mysql, mysqldump trong PATH. Đặt DY_RESTORE_PORT, DY_TEST_USER và DY_TEST_PASSWORD cho tài khoản thử nghiệm có quyền tạo và xóa schema trên máy thử. Chạy `mvn -B -f apps/api/pom.xml test "-Drestore.it=true" "-Dtest=RestoreDrillTest"`. CI dùng dịch vụ MySQL 8.4 dùng một lần.
+
+Test tự tạo hai schema tên ngẫu nhiên, chạy Flyway, tạo ba thư giả bằng khóa ngẫu nhiên, sao lưu rồi nhập lại vào schema mới, kiểm tra quyền đọc và nhật ký. Chỉ hai schema do bài test vừa tạo được xóa trong finally. Không bật worker, không kết nối email, Cloudinary hay Railway. Bài này chưa kiểm tra khôi phục tệp, khôi phục khóa từ kho bí mật, sự kiện thu hồi sau thời điểm sao lưu hoặc chuyển lưu lượng staging.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -383,3 +389,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | Tích hợp DY-01 đến DY-10 | Giữ đủ lịch sử các nhánh và quy tắc làm việc từ origin/dev. Test định danh, typecheck, build và Playwright với fixture qua cục bộ. | Kiểm tra CI trên dev sau push. DY-11 là mốc phát triển kế tiếp. Android tiếp tục tạm dừng. |
 | 31/12/2026 | DY-11 API và web qua cục bộ | V010, OpenAPI 24 đường dẫn, Maven 17/17 với MySQL 8.0.46, profile Railway qua TLS cục bộ, typecheck, build, Playwright khách và người gửi 360/390/768/1440 px. Đã thử lỗi lưu, EXIF, WAV, tải chéo và thu hồi. | Cloudinary và clamd mô phỏng, chưa chạy trên Railway, thiết bị thật hoặc trình đọc màn hình. Android DY-12/13 tạm dừng. Tiếp theo DY-14. |
 | 31/12/2026 | DY-14 API hỗ trợ và báo cáo web qua cục bộ | CI DY-11 xanh. V011, OpenAPI 28 đường dẫn, Maven 19/19 MySQL 8.0.46, typecheck, build và Playwright khách, người gửi qua. Thử 11 lịch cùng giờ, hạn mức 10, chặn hỗ trợ đọc thư và hủy thông báo. | Chưa cấp vai trò thật. Android vẫn dừng. Có thể diễn tập AT-10 độc lập trước khi đủ điều kiện beta DY-15. |
+| 31/12/2026 | DY-15 một phần, AT-10 cục bộ | CI DY-14 xanh. RestoreDrillTest qua 1/1 MySQL 8.0.46. Đọc đúng thư hợp lệ, chặn REVOKED và PAUSED ngay cả với token còn hạn, kiểm tra nhật ký, không gửi email. Đã kiểm tra dọn hai schema thử. | Chờ CI MySQL 8.4, thử khôi phục khóa và tệp trên staging khi được cấp môi trường. DY-12/13 vẫn tạm dừng, chưa đủ điều kiện beta. |
