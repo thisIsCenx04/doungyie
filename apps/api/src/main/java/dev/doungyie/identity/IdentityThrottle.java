@@ -37,7 +37,8 @@ class IdentityThrottle {
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                     FilterChain chain) throws ServletException, IOException {
                 long seconds = clock.instant().getEpochSecond();
-                if (allow(request.getRemoteAddr(), seconds / 60)) {
+                String group = request.getServletPath().startsWith("/api/v1/auth/") ? "auth:" : "guest:";
+                if (allow(group + request.getRemoteAddr(), seconds / 60)) {
                     chain.doFilter(request, response);
                     return;
                 }
@@ -48,7 +49,7 @@ class IdentityThrottle {
             }
         };
         var registration = new FilterRegistrationBean<OncePerRequestFilter>(filter);
-        registration.addUrlPatterns("/api/v1/auth/*");
+        registration.addUrlPatterns("/api/v1/auth/*", "/api/v1/lookup", "/api/v1/challenges/*");
         return registration;
     }
 }

@@ -39,6 +39,10 @@ class IdentitySecurity {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/lookup", "/api/v1/challenges",
+                    "/api/v1/challenges/*/verify", "/api/v1/challenges/*/answer").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/reading-session").permitAll()
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/reading-session").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/verify",
                     "/api/v1/auth/login", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/letters/*/publish").hasAuthority("VERIFIED")

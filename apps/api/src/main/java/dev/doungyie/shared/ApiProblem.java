@@ -29,8 +29,9 @@ public class ApiProblem extends RuntimeException {
     static class Handler {
         @ExceptionHandler(ApiProblem.class)
         ResponseEntity<Map<String, String>> error(ApiProblem problem) {
-            return ResponseEntity.status(problem.status)
-                .body(Map.of("code", problem.getMessage(), "requestId", UUID.randomUUID().toString()));
+            var response = ResponseEntity.status(problem.status);
+            if (problem.status == 429) response.header("Retry-After", "900");
+            return response.body(Map.of("code", problem.getMessage(), "requestId", UUID.randomUUID().toString()));
         }
 
         @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,

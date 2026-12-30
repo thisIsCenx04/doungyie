@@ -97,6 +97,8 @@ public class ReleaseService {
         db.sql("UPDATE notification_outbox SET status='CANCELLED' WHERE letter_id=? AND status='PENDING'")
             .param(l.id()).update();
         db.sql("UPDATE access_challenges SET consumed=TRUE,verifier=NULL WHERE letter_id=?").param(l.id()).update();
+        db.sql("UPDATE access_sessions SET revoked_at=? WHERE letter_id=? AND revoked_at IS NULL")
+            .params(now(), l.id()).update();
         return new Result("REVOKED", l.version());
     }
 }

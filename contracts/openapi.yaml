@@ -334,8 +334,104 @@ paths:
               schema: {$ref: '#/components/schemas/Publication'}
         default:
           $ref: '#/components/responses/OwnerError'
+  /api/v1/lookup:
+    post:
+      operationId: lookup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Lookup'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Directory'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/challenges:
+    post:
+      operationId: challenge
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LetterRef'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Challenge'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/challenges/{id}/verify:
+    post:
+      operationId: verifyRecipient
+      security: []
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestProof'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prompt'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/challenges/{id}/answer:
+    post:
+      operationId: answer
+      security: []
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestAnswer'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadingToken'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/reading-session:
+    get:
+      operationId: read
+      security: [{reading: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reading'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: closeReading
+      security: [{reading: []}]
+      responses:
+        '204':
+          description: Success
+        default:
+          $ref: '#/components/responses/OwnerError'
 components:
   securitySchemes:
+    reading:
+      type: apiKey
+      in: header
+      name: X-Reading-Token
     bearer:
       type: http
       scheme: bearer
@@ -363,6 +459,61 @@ components:
               requestId:
                 type: string
   schemas:
+    Lookup:
+      type: object
+      required: [code]
+      properties:
+        code: {type: string, format: uuid}
+    Directory:
+      type: object
+      required: [displayName, letters]
+      properties:
+        displayName: {type: string}
+        letters:
+          type: array
+          items:
+            type: object
+            required: [ref, label, state]
+            properties:
+              ref: {type: string, format: uuid}
+              label: {type: string}
+              state: {type: string, enum: [LOCKED]}
+    LetterRef:
+      type: object
+      required: [letterRef]
+      properties:
+        letterRef: {type: string, format: uuid}
+    Challenge:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+    GuestProof:
+      type: object
+      required: [proof]
+      properties:
+        proof: {type: string, minLength: 1, maxLength: 64}
+    Prompt:
+      type: object
+      required: [question]
+      properties:
+        question: {type: string}
+    GuestAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer: {type: string, minLength: 1, maxLength: 150}
+    ReadingToken:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string}
+    Reading:
+      type: object
+      required: [label, content]
+      properties:
+        label: {type: string}
+        content: {type: string}
     Publish:
       type: object
       required: [mode, visibility]

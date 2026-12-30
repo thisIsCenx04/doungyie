@@ -50,6 +50,70 @@ class OwnerApiTest {
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
 
+    private String readToken(String ref, String code) {
+        String id = call(null, "POST", "challenges", Map.of("letterRef", ref), 201).get("id").asString();
+        String base = "challenges/" + id;
+        call(null, "POST", base + "/answer", Map.of("answer", "Bông"), 400);
+        var prompt = call(null, "POST", base + "/verify", Map.of("proof", code), 200);
+        assertEquals("Tên mèo?", prompt.get("question").asString());
+        var session = call(null, "POST", base + "/answer", Map.of("answer", "Bông"), 200);
+        call(null, "POST", base + "/answer", Map.of("answer", "Bông"), 400);
+        return session.get("token").asString();
+    }
+
+    @Test
+    void guestSeesOnlyFiveLabelsAndReadsOneLetterUntilRevokedOrExpired() {
+        String owner = owner();
+        var profile = call(owner, "PATCH", "me/profile", Map.of("displayName", "A", "lookupOptIn", true), 200);
+        var codes = new java.util.LinkedHashMap<String, String>();
+        for (char name : "BCDEFG".toCharArray()) {
+            var draft = Map.of("recipientId", recipient(owner), "label", "Gửi " + name, "content", "<i>" + name + "</i>");
+            String ref = call(owner, "POST", "letters", draft, 201, UUID.randomUUID().toString()).get("id").asString();
+            var settings = Map.of("method", "CODE", "question", "Tên mèo?", "answers", java.util.List.of("Bông"),
+                "ignoreCase", false, "ignoreAccents", false);
+            String path = "letters/" + ref;
+            String code = call(owner, "PUT", path + "/access", settings, 200, "\"1\"").get("code").asString();
+            codes.put(ref, code);
+            call(owner, "POST", path + "/publish", Map.of("mode", "DIRECT", "visibility",
+                name == 'G' ? "PRIVATE" : "PUBLIC"), 200, UUID.randomUUID().toString());
+        }
+        var query = Map.of("code", profile.get("publicCode").asString());
+        var directory = call(null, "POST", "lookup", query, 200);
+        assertEquals(2, directory.size());
+        assertEquals(5, directory.get("letters").size());
+        for (var item : directory.get("letters")) {
+            assertEquals(3, item.size());
+            assertEquals("LOCKED", item.get("state").asString());
+            assertNotEquals("Gửi G", item.get("label").asString());
+        }
+        var refs = codes.keySet().iterator();
+        String b = refs.next(), c = refs.next(), d = refs.next();
+        String token = readToken(b, codes.get(b));
+        call(null, "GET", "reading-session", null, 401);
+        call(owner, "GET", "reading-session", null, 401);
+        var reading = call(token, "GET", "reading-session?letterRef=" + c, null, 200);
+        assertEquals("<i>B</i>", reading.get("content").asString());
+        call(owner, "POST", "letters/" + b + "/revoke", null, 200, UUID.randomUUID().toString());
+        call(token, "GET", "reading-session", null, 401);
+        String second = readToken(c, codes.get(c));
+        call(second, "DELETE", "reading-session", null, 204);
+        call(second, "GET", "reading-session", null, 401);
+        String third = readToken(d, codes.get(d));
+        var now = clock.instant();
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(900));
+        call(third, "GET", "reading-session", null, 401);
+        call(owner, "PATCH", "me/profile", Map.of("lookupOptIn", false), 200);
+        call(null, "POST", "lookup", query, 404);
+        String e = refs.next();
+        String active = readToken(e, codes.get(e));
+        for (int minutes : new int[]{10, 20, 30, 40, 50}) {
+            org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(900 + minutes * 60));
+            call(active, "GET", "reading-session", null, 200);
+        }
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(4500));
+        call(active, "GET", "reading-session", null, 401);
+    }
+
     @Autowired dev.doungyie.release.ReleaseService releaseService;
 
     @Test
@@ -250,7 +314,8 @@ class OwnerApiTest {
     private JsonNode call(String token, String method, String path, Object data, int status, String condition) {
         var req = RestClient.create().method(HttpMethod.valueOf(method))
             .uri("http://localhost:" + port + "/api/v1/" + path);
-        if (token != null) req.headers(h -> h.setBearerAuth(token));
+        if (token != null && path.startsWith("reading-session")) req.header("X-Reading-Token", token);
+        else if (token != null) req.headers(h -> h.setBearerAuth(token));
         if (condition != null) req.header(method.equals("POST") ? "Idempotency-Key" : "If-Match", condition);
         if (path.endsWith("/publish") || path.endsWith("/revoke")) req.header("If-Match", "\"2\"");
         if (data != null) req.contentType(MediaType.APPLICATION_JSON).body(data);
