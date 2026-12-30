@@ -1,7 +1,10 @@
 package dev.doungyie.access;
 
 import dev.doungyie.audit.LetterActivity;
+import dev.doungyie.letters.MediaStore;
+import dev.doungyie.letters.RestoredAttachments;
 import dev.doungyie.shared.ApiProblem;
+import static org.mockito.Mockito.*;
 import dev.doungyie.shared.PrivateData;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -95,6 +98,16 @@ class RestoreDrillTest {
                 seed(db,key,1,"RELEASED","a".repeat(43));
                 seed(db,key,2,"REVOKED","b".repeat(43));
                 seed(db,key,3,"PAUSED","c".repeat(43));
+                UUID attachment = UUID.randomUUID();
+                String object = "doungyie/" + UUID.randomUUID() + ".enc";
+                var image = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,1),"png",image);
+                Path backup = temp.resolve("media.enc");
+                Files.write(backup,key.sealBytes(image.toByteArray(),"file:1:" + attachment));
+                db.sql("""
+                    INSERT INTO letter_attachments(public_id,letter_id,version,object_key,media_type,bytes,scan_status)
+                    VALUES(?,1,1,?,'image/png',?,'CLEAN')
+                    """).params(attachment.toString(),object,image.size()).update();
                 Path file = temp.resolve("fixture.sql");
                 transfer(original,file,true);
                 assertFalse(Files.readString(file).contains("Thư thử nghiệm"));
@@ -106,10 +119,23 @@ class RestoreDrillTest {
                 var service = new GuestService(copy,checks,clock,restoredKey,new LetterActivity(copy,clock));
                 var tx = new TransactionTemplate(new DataSourceTransactionManager(to));
                 assertEquals("Thư thử nghiệm 1",tx.execute(s -> service.read("a".repeat(43)).content()));
+                var store = mock(MediaStore.class);
+                byte[] encrypted = Files.readAllBytes(backup);
+                when(store.get(object)).thenReturn(encrypted);
+                var reader = new GuestController(service,checks,RestoredAttachments.reader(copy,restoredKey,store,tx));
+                assertArrayEquals(image.toByteArray(),reader.file(attachment,"a".repeat(43)).getBody());
+                var wrongKey = new PrivateData(Base64.getEncoder().encodeToString(new byte[32]));
+                var wrong = RestoredAttachments.reader(copy,wrongKey,store,tx);
+                assertThrows(ApiProblem.class,()->wrong.download(1,1,attachment));
+                encrypted[encrypted.length-1] ^= 1;
+                assertThrows(ApiProblem.class,()->reader.file(attachment,"a".repeat(43)));
+                clearInvocations(store);
                 for (String value : new String[]{"b","c"}) {
+                    assertThrows(ApiProblem.class,()->reader.file(attachment,value.repeat(43)));
                     var error = assertThrows(ApiProblem.class,()->tx.execute(s -> service.read(value.repeat(43))));
                     assertEquals("UNAUTHORIZED",error.getMessage());
                 }
+                verifyNoInteractions(store);
                 assertEquals(0,copy.sql("SELECT COUNT(*) FROM notification_outbox").query(Integer.class).single());
                 assertEquals(1,copy.sql("SELECT COUNT(*) FROM letter_activity").query(Integer.class).single());
                 assertEquals(0,db.sql("SELECT COUNT(*) FROM letter_activity").query(Integer.class).single());

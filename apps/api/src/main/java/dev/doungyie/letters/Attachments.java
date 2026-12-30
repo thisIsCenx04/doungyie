@@ -61,7 +61,7 @@ public class Attachments {
         long letter = check(owner,ref,version,type,false);
         byte[] bytes = files.prepare(stream,type);
         String id = UUID.randomUUID().toString();
-        String key = "doungyie/" + UUID.randomUUID() + ".bin";
+        String key = "doungyie/" + UUID.randomUUID() + ".enc";
         byte[] encrypted = crypto.sealBytes(bytes,"file:" + letter + ":" + id);
         // Commit cleanup intent before the remote call, including a timeout after a successful upload.
         db.sql("INSERT INTO media_cleanup VALUES(?,UTC_TIMESTAMP(6)+INTERVAL 1 HOUR)").param(key).update();
