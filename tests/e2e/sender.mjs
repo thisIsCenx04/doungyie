@@ -100,5 +100,15 @@ export async function senderFlow(browser, origin, password) {
   await page.getByLabel('Mật khẩu', {exact:true}).waitFor();
   await page.goBack();
   assert.equal(await page.locator('article').count(), 0);
+  await page.goto(origin + '/letters');
+  await fill('Email','support@example.test');
+  await fill('Mật khẩu',password);
+  await press('Đăng nhập');
+  await visible('Báo cáo chờ xử lý');
+  assert.equal(await page.getByText(/friend@example|Kỷ niệm riêng|Thư của tôi/).count(),0);
+  await page.getByRole('button',{name:'Tạm dừng thư'}).first().click();
+  await press('Xác nhận tạm dừng');
+  await visible('Không có báo cáo đang chờ.');
+  await press('Đăng xuất');
   await page.close();
 }

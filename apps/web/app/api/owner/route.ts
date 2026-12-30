@@ -11,6 +11,7 @@ const routes = {
   letters:['GET','letters?limit=100'], create:['POST','letters'], read:['GET','letters/:id'],
   editContact:['PATCH','recipients/:id'], removeContact:['DELETE','recipients/:id'], discard:['DELETE','letters/:id'],
   save:['PATCH','letters/:id'], access:['PUT','letters/:id/access'],
+  reports:['GET','support/reports'], pause:['POST','support/reports/:id/pause'],
   report:['POST','letters/:id/reports'],
   publish:['POST','letters/:id/publish'], revoke:['POST','letters/:id/revoke']
 } as const;
