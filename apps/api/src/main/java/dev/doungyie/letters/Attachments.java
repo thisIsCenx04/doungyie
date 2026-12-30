@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Profile("mysql")
 public class Attachments {
     public record Info(String id, String mediaType, int bytes) {}
-    private record Stored(long letter, String key, String type) {}
+    private record Stored(long letter, String key, String type, String scanStatus) {}
 
     private final JdbcClient db;
     private final DraftService drafts;
@@ -39,7 +39,7 @@ public class Attachments {
     public static List<Info> list(JdbcClient db, long letter, long version) {
         return db.sql("""
             SELECT public_id,media_type,bytes FROM letter_attachments
-            WHERE letter_id=? AND version=? AND scan_status='CLEAN' ORDER BY public_id
+            WHERE letter_id=? AND version=? AND scan_status IN ('CLEAN','SKIPPED_LOCAL') ORDER BY public_id
             """).params(letter,version).query((r,i) -> new Info(r.getString(1),r.getString(2),r.getInt(3))).list();
     }
 
@@ -73,8 +73,9 @@ public class Attachments {
             drafts.save(owner,ref,version,new LetterController.Edit(null,null,null));
             db.sql("""
                 INSERT INTO letter_attachments(public_id,letter_id,version,object_key,media_type,bytes,scan_status)
-                VALUES(?,?,?,?,?,?,'CLEAN')
-                """).params(id,letter,version+1,key,type,bytes.length).update();
+                VALUES(?,?,?,?,?,?,?)
+                """).params(id,letter,version+1,key,type,bytes.length,
+                    files.skipped() ? "SKIPPED_LOCAL" : "CLEAN").update();
             return drafts.read(owner,ref);
         });
     }
@@ -92,15 +93,16 @@ public class Attachments {
 
     private Stored find(long letter, long version, UUID file) {
         return db.sql("""
-            SELECT object_key,media_type FROM letter_attachments
-            WHERE letter_id=? AND version=? AND public_id=? AND scan_status='CLEAN'
-            """).params(letter,version,file.toString()).query((r,i) -> new Stored(letter,r.getString(1),r.getString(2)))
+            SELECT object_key,media_type,scan_status FROM letter_attachments
+            WHERE letter_id=? AND version=? AND public_id=? AND scan_status IN ('CLEAN','SKIPPED_LOCAL')
+            """).params(letter,version,file.toString()).query((r,i) -> new Stored(letter,r.getString(1),r.getString(2),r.getString(3)))
             .optional().orElseThrow(ApiProblem::missing);
     }
 
     public ResponseEntity<byte[]> download(long letter, long version, UUID file) {
         var stored = find(letter,version,file);
         byte[] bytes = crypto.openBytes(store.get(stored.key()),"file:" + letter + ":" + file);
+        if ("SKIPPED_LOCAL".equals(stored.scanStatus())) files.scanPreviouslySkipped(bytes);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff")
             .contentType(MediaType.parseMediaType(stored.type())).body(bytes);
     }

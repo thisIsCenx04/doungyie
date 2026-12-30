@@ -40,7 +40,7 @@ class MediaFilesTest {
         try (var server = new java.net.ServerSocket(0,1,java.net.InetAddress.getLoopbackAddress());
              var executor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
             server.setSoTimeout(5000);
-            var scanner = new ClamScanner(server.getInetAddress().getHostAddress(),server.getLocalPort());
+            var scanner = new ClamScanner(server.getInetAddress().getHostAddress(),server.getLocalPort(),false,"");
             for (String result : new String[]{"stream: OK","stream: test FOUND","stream: ERROR"}) {
                 var response = executor.submit(() -> {
                     try (var peer = server.accept()) {
@@ -62,8 +62,19 @@ class MediaFilesTest {
     }
 
     @Test
+    void skippingIsExplicitAndRequiresLocalBinding() {
+        for (String bind : new String[]{"","0.0.0.0","::"})
+            assertThrows(IllegalStateException.class,()->new ClamScanner("",3310,true,bind));
+        var scanner = new ClamScanner("",3310,true,"127.0.0.1");
+        assertTrue(scanner.skipped());
+        scanner.scan(new byte[1]);
+        assertThrows(ApiProblem.class,()->new MediaFiles(scanner).prepare(
+            new ByteArrayInputStream(new byte[]{1,2,3}),"image/png"));
+    }
+
+    @Test
     void missingServicesFailClosed() {
-        assertThrows(ApiProblem.class,()->new ClamScanner("",3310).scan(new byte[1]));
+        assertThrows(ApiProblem.class,()->new ClamScanner("",3310,false,"127.0.0.1").scan(new byte[1]));
         assertThrows(ApiProblem.class,()->new CloudinaryStore("").put("test",new byte[1]));
     }
 }
