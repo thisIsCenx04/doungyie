@@ -51,6 +51,18 @@ Script tạo hai thư mục nền tảng từ mẫu Flutter trong thư mục t�
 
 MySQL chưa cần cho health. Từ DY-02, nếu dùng Docker, sao chép infra/.env.example thành infra/.env, đặt hai mật khẩu riêng và chạy `docker compose --env-file infra/.env -f infra/compose.yaml up -d`. Cổng 3307 tránh trùng XAMPP. Có thể dùng MySQL 8.4 cục bộ cùng schema doungyie. Chỉ cấp tài khoản ứng dụng quyền trên schema đó. Dùng `down` để dừng, giữ volume.
 
+### DY-02 · Chạy API với MySQL
+
+Mặc định /health chạy độc lập. Để dùng MySQL, đặt DB_PASSWORD của tài khoản doungyie trong môi trường của tiến trình API. Compose chỉ đọc infra/.env cho container. Spring dùng DB_HOST mặc định 127.0.0.1 và DB_PORT mặc định 3307. Chỉ bật profile dưới đây trên schema doungyie dành cho phát triển vì Flyway tự chạy khi khởi động.
+
+~~~powershell
+mvn -f apps/api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=mysql"
+~~~
+
+V001 tạo users. V002 tạo user_profiles và user_settings, bổ sung thiết lập riêng tư cho tài khoản đã có. Từ DY-03, khi đăng ký cần tạo user_settings cùng giao dịch với users.
+
+Chạy `mvn -B -f apps/api/pom.xml clean verify "-Dmysql.it=true"` với Docker để Testcontainers tạo MySQL 8.4 riêng như CI. Nếu thiếu Docker, đặt DY_TEST_URL theo mẫu `jdbc:mysql://127.0.0.1:33863/doungyie_test2`, DY_TEST_USER và DY_TEST_PASSWORD cho schema thử nghiệm trống. Mỗi lần dùng schema mới có tên doungyie_test kèm số tùy chọn. Test giữ dữ liệu giả để đối chiếu và không xóa bảng.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -296,3 +308,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | Ngày | Hạng mục | Bằng chứng | Việc tiếp theo |
 |---|---|---|---|
 | 30/12/2026 | Khởi tạo | mvn verify, Next build, typecheck, test HTML, dart analyze và Flutter widget test đã qua. Chưa chạy CI hoặc thiết bị thật | DY-01, xác minh CI và thiết bị trước khi bắt đầu lưu dữ liệu |
+| 30/12/2026 | DY-02 qua cục bộ trên MySQL 8.0.46 | Maven clean verify với mysql.it qua 2/2. Đã thử schema trống, nâng cấp V001 lên V002 giữ tài khoản giả, chạy lại và kiểm tra riêng tư. HealthTest qua với profile mysql. | Android tạm dừng. DY-01 ở cfd6b48. Chưa có Docker để xác minh MySQL 8.4. Kiểm tra CI qua PR vào dev khi được phép push, sau đó chốt OpenAPI cho DY-03. |

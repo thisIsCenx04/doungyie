@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - run: mvn -B -f apps/api/pom.xml clean verify
+      - run: mvn -B -f apps/api/pom.xml clean verify -Dmysql.it=true
   web:
     runs-on: ubuntu-latest
     steps:
