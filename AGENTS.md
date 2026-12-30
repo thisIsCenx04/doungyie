@@ -5,51 +5,61 @@
 ## 1. Bắt đầu và kết thúc một phiên
 
 1. Trao đổi bằng tiếng Việt, dùng tiếng Anh cho identifier và commit. Giữ đúng tên DoungYie. Tóm tắt mục tiêu, mã DY, tiêu chí hoàn thành và phần có thể ảnh hưởng quyền riêng tư.
-2. Chạy `git status --short --branch`, `git branch -vv`, `git remote -v` và `git log -5 --oneline` khi có lịch sử. Nếu ZIP chưa là repository, làm theo phần 2 khi cần khởi tạo. Không dọn thay đổi có trước của người dùng.
+2. Chạy `git status --short --branch`, `git branch -vv`, `git remote -v` và `git log -5 --oneline` khi có lịch sử. Nếu chưa có repository, xác minh URL để lấy đúng lịch sử dự án. Không dọn thay đổi có trước của người dùng.
 3. Chọn hạng mục được yêu cầu. Nếu người dùng nói “tiếp tục”, lấy việc chưa hoàn thành gần nhất có đủ phụ thuộc trong PLAN. Chia công việc thành từng thay đổi kiểm tra được. Ghi rõ đường dẫn phụ trách khi phối hợp nhiều người. Chốt OpenAPI trước khi hai client triển khai song song.
 4. Viết hoặc cập nhật test cho hành vi, triển khai phần nhỏ nhất đủ nghiệm thu, chạy test liên quan, đọc diff và sửa lỗi. Không thay kiến trúc, cài dependency lớn hay định dạng lại toàn repository chỉ vì đang sửa một chức năng.
 5. Khi thay đổi mốc dự án, cập nhật dòng bàn giao cuối PLAN gồm ngày, mã DY, trạng thái, test thực chạy, vướng mắc và bước kế tiếp. Không sinh thêm báo cáo Markdown mỗi phiên. Không dùng lịch sử chat làm nguồn trạng thái duy nhất.
-6. Kết thúc bằng kết quả, test qua hoặc chưa chạy kèm lý do, thay đổi DB/biến môi trường và việc còn lại. Không tự push, merge, deploy, xóa nhánh hoặc gửi email thật nếu chưa được giao quyền.
+6. Kết thúc bằng kết quả, test qua hoặc chưa chạy kèm lý do, thay đổi DB/biến môi trường, SHA trên dev và việc còn lại. Được phép merge, push dev và xóa nhánh con trên origin theo phần 2. Không tự deploy, gửi email thật hoặc xóa nhánh cục bộ.
 
 ## 2. Git và quản lý nhánh
 
-Dùng main cho bản phát hành, dev cho tích hợp. Mỗi nhánh ngắn hạn chỉ xử lý một mục tiêu. ZIP không chứa .git. Khi tạo repository mới, chạy từ gốc sau khi kiểm tra các tệp sẽ đưa vào Git.
+Giữ nguyên `main` và `origin/main`. Không checkout để làm việc, commit, merge, push, xóa hoặc đổi cấu hình bảo vệ của main. Chỉ đọc mốc main để khởi tạo dev một lần. Dùng `origin/dev` làm gốc cho mọi công việc và `dev` làm đích tích hợp, kể cả sửa khẩn cấp. Không tự phát hành lên main.
+
+### Khởi tạo dev một lần
+
+Chạy `git fetch origin --prune` và `git ls-remote --heads origin`. Nếu đã có origin/dev, dùng nhánh đó. Nếu thiếu dev cục bộ, chạy `git branch --track dev origin/dev`. Nếu chưa có origin/dev, kiểm tra origin/main và chỉ chạy khối dưới khi chưa có dev cục bộ.
 
 ~~~powershell
-git init -b main
-git add .gitignore .gitattributes .editorconfig .github AGENTS.md PLAN.md apps contracts infra scripts tests
-git diff --cached --stat
-git diff --cached --check
-git commit -m "chore(repo): bootstrap DoungYie workspace"
-git switch -c dev
+git branch --no-track dev origin/main
+git push -u origin dev
 ~~~
 
-Nếu đã có repository, bỏ qua khối khởi tạo. Chỉ thêm remote khi biết chính xác URL. Khi có quyền đẩy lần đầu, dùng `git push -u origin main` và `git push -u origin dev`. Đặt dev làm base mặc định cho PR tính năng, bảo vệ cả hai nhánh bằng CI. Tránh để nhánh cũ đã merge làm gốc cho chức năng tiếp theo.
+Nếu dev cục bộ đã tồn tại nhưng chưa có trên origin, so sánh SHA với origin/main. Nếu trùng, chỉ cần `git push -u origin dev`. Nếu khác, kiểm tra lịch sử trước khi tích hợp, không đặt lại dev hoặc đưa thay đổi chưa rõ nguồn lên remote. Nếu thiếu repository, origin hoặc mốc main, dừng để xác minh nguồn, không tự tạo hay push main.
 
-| Loại | Ví dụ | Tách từ | Đích PR |
-|---|---|---|---|
-| Tính năng | feature/dy-04/recipient-editor | dev | dev |
-| Sửa lỗi | fix/dy-08/expired-session | dev | dev |
-| Tái cấu trúc | refactor/dy-05/letter-policy | dev | dev |
-| Kiểm thử | test/dy-07/release-race | dev | dev |
-| Công cụ, tài liệu | chore/dy-01/ci hoặc docs/dy-01/setup | dev | dev |
-| Phát hành | release/0.1.0 | dev | main rồi đồng bộ về dev |
-| Sửa khẩn cấp | hotfix/dy-08/revoke-session | main | main rồi đồng bộ về dev |
+### Bắt đầu một chức năng
 
-Quy trình khi đã có origin/dev và working tree sạch, thay ID và slug theo việc thực tế.
+Mỗi chức năng, bản sửa, test hoặc thay đổi tài liệu có một nhánh con riêng. Dùng tiền tố `feature/`, `fix/`, `refactor/`, `test/`, `chore/` hoặc `docs/`. Thay tên ví dụ bên dưới theo công việc. Kiểm tra trạng thái trước khi chuyển nhánh, giữ nguyên mọi thay đổi có sẵn. Nếu một lệnh thất bại, dừng chuỗi lệnh để xử lý nguyên nhân.
+
+~~~powershell
+git fetch origin --prune
+git status --short --branch
+git switch dev
+git merge --ff-only origin/dev
+git switch --no-track -c feature/dy-04/recipient-editor origin/dev
+git status --short --branch
+~~~
+
+Nếu dev có commit riêng chưa đẩy, kiểm tra và giải quyết trước khi bắt đầu. Không tách nhánh từ một nhánh tính năng cũ. Nếu tiếp tục việc đang làm, kiểm tra lịch sử rồi chuyển về đúng nhánh đã có.
+
+### Hoàn tất chức năng
+
+Sau khi đạt tiêu chí, chạy test liên quan, rà diff, cập nhật PLAN khi cần và commit theo phần 3. Nếu origin/dev đã thay đổi, tích hợp mốc mới vào nhánh công việc và kiểm thử lại trước khi merge. Sau đó merge nhánh con vào dev và push dev lên origin. Không cần push nhánh con chỉ để xóa nó.
 
 ~~~powershell
 git fetch origin --prune
 git switch dev
-git pull --ff-only origin dev
-git switch -c feature/dy-04/recipient-editor
-git branch --show-current
-git status --short --branch
+git merge --ff-only origin/dev
+git merge --no-ff feature/dy-04/recipient-editor -m "Merge recipient editor into dev"
+git diff --check origin/dev..dev
+git push origin dev
+git fetch origin --prune
+git merge-base --is-ancestor feature/dy-04/recipient-editor origin/dev
+git ls-remote --heads origin refs/heads/feature/dy-04/recipient-editor
 ~~~
 
-Nếu chưa có remote, chỉ switch dev rồi tạo nhánh. Nếu lệnh thất bại, kiểm tra nguyên nhân trước khi chạy lệnh tiếp. Nếu nhánh đã tồn tại, kiểm tra lịch sử và dùng switch thay vì tạo lại. Sau merge, cập nhật dev từ origin/dev. Nếu remote của nhánh cũ đã bị xóa, không đẩy lại nhánh cũ.
+Xác nhận commit tích hợp đã có trên origin/dev và kiểm tra CI. Chỉ khi nhánh con đúng công việc tồn tại trên origin, kiểm tra `git merge-base --is-ancestor origin/feature/dy-04/recipient-editor origin/dev` trả mã 0 rồi chạy `git push origin --delete feature/dy-04/recipient-editor`. Kiểm tra lại bằng git ls-remote. Nếu nhánh không tồn tại, bỏ qua bước xóa. Giữ nhánh cục bộ và kết thúc trên dev.
 
-**Lỡ code nhầm nhánh.** Nếu chưa commit, tạo nhánh cứu hộ ngay tại trạng thái hiện tại để giữ thay đổi rồi kiểm tra base. Nếu đã commit, tạo nhánh backup từ HEAD, ghi lại SHA bằng git log, tách nhánh đúng từ dev mới nhất khi working tree sạch và cherry-pick đúng commit cần thiết. Không reset --hard, clean -fd, push --force hay xóa phần việc của người khác. Nếu PR đang trỏ main nhầm, đổi base sang dev trước khi merge và kiểm tra lại Files changed.
+Không xóa main, dev, nhánh khác hoặc nhánh có commit chưa tích hợp. Không xóa nhánh khi push thất bại. Nếu remote từ chối push, kiểm tra thay đổi và chính sách bảo vệ nhánh. Khi cần PR, đặt base là dev và tuân thủ CI, review. Không dùng force push, reset --hard hoặc clean -fd. Nếu lỡ làm sai nhánh, giữ công việc trên nhánh cứu hộ rồi chuyển đúng commit sang nhánh tách từ origin/dev.
 
 ## 3. Commit và pull request
 
@@ -65,8 +75,8 @@ Refs: DY-05
 
 - Stage theo file hoặc hunk với git add -p. Kiểm tra file mới bằng git status vì add -p có thể bỏ sót. Chạy git diff --cached --check và git diff --cached trước khi commit.
 - Không chứa bí mật, ảnh chụp thư thật, .env, private key, log, node_modules, .next, target, build hoặc SDK. Giữ package-lock.json và pubspec.lock của app trong Git.
-- Khi được giao push, kiểm tra tên nhánh và dùng `git push -u origin HEAD` trên nhánh công việc. Xác nhận base là dev với feature/fix. Không tự sửa lịch sử nhánh có người khác dùng chung.
-- Tiêu đề PR ví dụ `[DY-08] fix(access): reject revoked reading sessions`. Mô tả lý do, phạm vi, cách chạy thử, test, ảnh trước/sau với dữ liệu giả, thay đổi schema và cách rollback. Ghi rõ rủi ro lộ dữ liệu hay mở sớm. Squash merge nhánh tính năng sau CI và review. Với release/hotfix, giữ lịch sử đồng bộ main về dev.
+- Mặc định chỉ push dev sau khi merge theo phần 2. Nếu cần PR, chỉ push đúng nhánh con và chọn base dev. Không tự sửa lịch sử nhánh có người khác dùng chung.
+- Tiêu đề PR ví dụ `[DY-08] fix(access): reject revoked reading sessions`. Mô tả lý do, phạm vi, cách chạy thử, test, ảnh trước/sau với dữ liệu giả, thay đổi schema và cách rollback. Ghi rõ rủi ro lộ dữ liệu hay mở sớm.
 
 ## 4. Impeccable và thiết kế giao diện
 
