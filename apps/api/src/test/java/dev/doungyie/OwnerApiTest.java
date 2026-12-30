@@ -49,6 +49,92 @@ class OwnerApiTest {
     @LocalServerPort int port;
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean dev.doungyie.letters.MediaStore store;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean dev.doungyie.letters.MediaScanner scanner;
+    private final Map<String, byte[]> cloud = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.BeforeEach
+    void fakeCloud() {
+        org.mockito.Mockito.doAnswer(call -> {
+            cloud.put(call.getArgument(0), call.getArgument(1));
+            return null;
+        }).when(store).put(org.mockito.Mockito.anyString(), org.mockito.Mockito.any());
+        org.mockito.Mockito.when(store.get(org.mockito.Mockito.anyString()))
+            .thenAnswer(call -> cloud.get((String)call.getArgument(0)));
+    }
+
+    private JsonNode upload(String session, String ref, int version, byte[] bytes, int expected) {
+        // Apache retries 503 responses, which would replay this non-idempotent upload.
+        return RestClient.builder().requestFactory(new org.springframework.http.client.JdkClientHttpRequestFactory())
+            .build().post().uri("http://localhost:" + port + "/api/v1/letters/" + ref + "/attachments")
+            .headers(h -> h.setBearerAuth(session)).header("If-Match", "\"" + version + "\"")
+            .contentType(MediaType.IMAGE_PNG).body(bytes).exchange((request, response) -> {
+                assertEquals(expected, response.getStatusCode().value());
+                return json.readTree(response.getBody());
+            });
+    }
+
+    private byte[] file(String token, String path, int expected) {
+        var req = RestClient.create().get().uri("http://localhost:" + port + "/api/v1/" + path);
+        if (path.startsWith("reading")) req.header("X-Reading-Token", token);
+        else req.headers(h -> h.setBearerAuth(token));
+        return req.exchange((request, response) -> {
+            assertEquals(expected, response.getStatusCode().value());
+            assertTrue(response.getHeaders().getCacheControl().contains("no-store"));
+            return response.getBody().readAllBytes();
+        });
+    }
+
+    @Test
+    void mediaRequiresTheCorrectOwnerOrLiveReadingSession() throws Exception {
+        String a = owner(), other = owner();
+        var draft = Map.of("recipientId",recipient(a),"label","B","content","Media fixture");
+        String ref = call(a,"POST","letters",draft,201,UUID.randomUUID().toString()).get("id").asString();
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,1), "png", out);
+        byte[] png = out.toByteArray();
+        upload(other, ref, 1, png, 404);
+        upload(a, ref, 1, new byte[]{1,2,3}, 400);
+        upload(a, ref, 1, new byte[5242881], 413);
+        org.mockito.Mockito.doThrow(new dev.doungyie.shared.ApiProblem(503,"MEDIA_UNAVAILABLE"))
+            .doNothing().when(scanner).scan(org.mockito.Mockito.any());
+        upload(a, ref, 1, png, 503);
+        assertTrue(cloud.isEmpty());
+        org.mockito.Mockito.doThrow(new dev.doungyie.shared.ApiProblem(503,"MEDIA_UNAVAILABLE"))
+            .when(store).put(org.mockito.Mockito.anyString(),org.mockito.Mockito.any());
+        upload(a, ref, 1, png, 503);
+        assertTrue(cloud.isEmpty());
+        fakeCloud();
+        var saved = upload(a, ref, 1, png, 200);
+        assertEquals(2, saved.get("version").asInt());
+        upload(a, ref, 1, png, 409);
+        var attachment = saved.get("attachments").get(0);
+        String fileId = attachment.get("id").asString();
+        assertEquals(3, attachment.size());
+        String path = "letters/" + ref;
+        String ownerFile = path + "/attachments/" + fileId;
+        file(other, ownerFile, 404);
+        byte[] bytes = file(a, ownerFile, 200);
+        assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes)));
+        assertFalse(java.util.Arrays.equals(bytes, cloud.values().iterator().next()));
+        var settings = Map.of("method","CODE","question","Tên mèo?","answers",java.util.List.of("Bông"),
+            "ignoreCase",false,"ignoreAccents",false);
+        String code = call(a,"PUT",path+"/access",settings,200,"\"2\"").get("code").asString();
+        call(a,"POST",path+"/publish",Map.of("mode","DIRECT","visibility","PRIVATE"),200,UUID.randomUUID().toString(),3);
+        String token = readToken(ref, code);
+        String guestFile = "reading-session/files/" + fileId;
+        file(a, guestFile, 401);
+        var another = Map.of("recipientId",recipient(other),"label","C","content","Other fixture");
+        String second = call(other,"POST","letters",another,201,UUID.randomUUID().toString()).get("id").asString();
+        var different = upload(other,second,1,png,200).get("attachments").get(0).get("id").asString();
+        file(token,"reading-session/files/" + different,404);
+        String otherFile = "letters/" + second + "/attachments/" + different;
+        assertTrue(call(other,"DELETE",otherFile,null,200,"\"2\"").get("attachments").isEmpty());
+        file(other,otherFile,404);
+        assertArrayEquals(bytes,file(token,guestFile,200));
+        call(a,"POST",path+"/revoke",null,200,UUID.randomUUID().toString(),3);
+        file(token,guestFile,401);
+    }
     @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
 
     private String readToken(String ref, String code) {
@@ -348,12 +434,16 @@ class OwnerApiTest {
     }
 
     private JsonNode call(String token, String method, String path, Object data, int status, String condition) {
+        return call(token,method,path,data,status,condition,2);
+    }
+
+    private JsonNode call(String token, String method, String path, Object data, int status, String condition, int version) {
         var req = RestClient.create().method(HttpMethod.valueOf(method))
             .uri("http://localhost:" + port + "/api/v1/" + path);
         if (token != null && path.startsWith("reading-session")) req.header("X-Reading-Token", token);
         else if (token != null) req.headers(h -> h.setBearerAuth(token));
         if (condition != null) req.header(method.equals("POST") ? "Idempotency-Key" : "If-Match", condition);
-        if (path.endsWith("/publish") || path.endsWith("/revoke")) req.header("If-Match", "\"2\"");
+        if (path.endsWith("/publish") || path.endsWith("/revoke")) req.header("If-Match", "\"" + version + "\"");
         if (data != null) req.contentType(MediaType.APPLICATION_JSON).body(data);
         return req.exchange((request, response) -> {
             if (status != 0) assertEquals(status, response.getStatusCode().value(), method + " " + path);

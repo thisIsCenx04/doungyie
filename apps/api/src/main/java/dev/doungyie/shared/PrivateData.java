@@ -31,10 +31,14 @@ public class PrivateData {
     }
 
     public byte[] seal(String value, String context) {
+        return sealBytes(value.getBytes(StandardCharsets.UTF_8), context);
+    }
+
+    public byte[] sealBytes(byte[] value, String context) {
         byte[] nonce = new byte[12];
         random.nextBytes(nonce);
         try {
-            byte[] data = cipher(Cipher.ENCRYPT_MODE, nonce, context).doFinal(value.getBytes(StandardCharsets.UTF_8));
+            byte[] data = cipher(Cipher.ENCRYPT_MODE, nonce, context).doFinal(value);
             return ByteBuffer.allocate(nonce.length + data.length).put(nonce).put(data).array();
         } catch (GeneralSecurityException e) {
             throw new ApiProblem(503, "PRIVATE_DATA_UNAVAILABLE");
@@ -42,12 +46,15 @@ public class PrivateData {
     }
 
     public String open(byte[] data, String context) {
+        return new String(openBytes(data, context), StandardCharsets.UTF_8);
+    }
+
+    public byte[] openBytes(byte[] data, String context) {
         if (data.length < 28) throw new ApiProblem(503, "PRIVATE_DATA_UNAVAILABLE");
         byte[] nonce = new byte[12];
         ByteBuffer.wrap(data).get(nonce);
         try {
-            return new String(cipher(Cipher.DECRYPT_MODE, nonce, context)
-                .doFinal(data, nonce.length, data.length - nonce.length), StandardCharsets.UTF_8);
+            return cipher(Cipher.DECRYPT_MODE, nonce, context).doFinal(data, nonce.length, data.length - nonce.length);
         } catch (GeneralSecurityException e) {
             throw new ApiProblem(503, "PRIVATE_DATA_UNAVAILABLE");
         }

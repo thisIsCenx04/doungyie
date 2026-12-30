@@ -1,6 +1,7 @@
 package dev.doungyie.access;
 
 import dev.doungyie.audit.LetterActivity;
+import dev.doungyie.letters.Attachments;
 import dev.doungyie.shared.ApiProblem;
 import dev.doungyie.shared.PrivateData;
 import java.security.SecureRandom;
@@ -47,7 +48,7 @@ class GuestService {
 
     record Label(String ref, String label, String state) {}
     record Directory(String displayName, List<Label> letters) {}
-    record Reading(String label, String content) {}
+    record Reading(String label, String content, List<Attachments.Info> attachments) {}
 
     @Transactional(readOnly=true)
     public Directory lookup(UUID code) {
@@ -81,10 +82,23 @@ class GuestService {
 
     private ApiProblem expired() { return new ApiProblem(401, "UNAUTHORIZED"); }
 
+    AccessChecks.Grant fileGrant(String token) {
+        if (token == null || !token.matches("[a-zA-Z0-9_-]{43}")) throw expired();
+        var time = now();
+        return db.sql("""
+            SELECT s.letter_id,s.version FROM access_sessions s
+            JOIN letters l ON l.id=s.letter_id AND l.version=s.version
+            WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?
+            AND s.last_used_at>? AND l.state='RELEASED'
+            """).params(digest(token),time,time.minusMinutes(15))
+            .query((row,i) -> new AccessChecks.Grant(row.getLong(1),row.getLong(2)))
+            .optional().orElseThrow(this::expired);
+    }
+
     @Transactional
     public Reading read(String token) {
         if (token == null || !token.matches("[a-zA-Z0-9_-]{43}")) throw expired();
-        record Entry(long id, String label, String context, byte[] ciphertext) {}
+        record Entry(long id, String label, String context, byte[] ciphertext, long version) {}
         var time = now();
         var entry = db.sql("""
             SELECT l.id,l.label,l.owner_id,l.public_id,l.version,c.ciphertext FROM access_sessions s
@@ -93,14 +107,14 @@ class GuestService {
             WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?
             AND s.last_used_at>? AND l.state='RELEASED' FOR UPDATE
             """).params(digest(token), time, time.minusMinutes(15)).query((r,i) -> new Entry(r.getLong(1), r.getString(2),
-                "letter:" + r.getLong(3) + ":" + r.getString(4) + ":" + r.getLong(5), r.getBytes(6)))
+                "letter:" + r.getLong(3) + ":" + r.getString(4) + ":" + r.getLong(5), r.getBytes(6), r.getLong(5)))
             .optional().orElseThrow(this::expired);
         String text = data.open(entry.ciphertext(), entry.context());
         db.sql("UPDATE access_sessions SET last_used_at=? WHERE token_hash=?")
             .params(time, digest(token)).update();
         if (db.sql("UPDATE letters SET first_opened_at=? WHERE id=? AND first_opened_at IS NULL")
             .params(time, entry.id()).update() == 1) activity.record(entry.id(), "OPENED");
-        return new Reading(entry.label(), text);
+        return new Reading(entry.label(), text, Attachments.list(db,entry.id(),entry.version()));
     }
 
     void close(String token) {

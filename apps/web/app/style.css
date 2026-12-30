@@ -28,3 +28,9 @@ article { white-space: pre-wrap; margin-bottom: 2.5rem; font: 1.3rem/1.8 Georgia
 @media (min-width: 48rem) { main { padding-inline: 3rem } }
 .back { display: block }
 @media (max-width: 30rem) { form button { width: 100% } li button { flex-wrap: wrap; gap: .25rem } }
+
+.media { margin-block: 1.5rem; min-width: 0; }
+.media input, .media audio, .media img { display: block; max-width: 100%; }
+.media img { max-height: 65vh; object-fit: contain; }
+.media-item { padding-block: 1rem; border-top: 1px solid #dacfc0; }
+.media-actions { display: flex; flex-wrap: wrap; gap: 1rem; }

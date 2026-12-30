@@ -16,7 +16,7 @@ DoungYie lưu thư, hình ảnh và giọng nói để một người có thể 
 | contracts, infra | OpenAPI cho health và Compose MySQL 8.4 tùy chọn | Migrations, môi trường staging, kho tệp riêng |
 | tests, .github | Thư mục integration và E2E, workflow CI | Kiểm thử nghiệp vụ xuyên hệ thống |
 
-**Trạng thái nhánh DY-10.** Bảng trên mô tả ZIP ban đầu. Web khách và người gửi đã kết nối API cho thư văn bản. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
+**Trạng thái nhánh DY-11.** Bảng trên mô tả ZIP ban đầu. Web khách và người gửi đã kết nối API cho thư văn bản, ảnh và ghi âm. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
 
 ### Chạy trên Windows bằng PowerShell
 
@@ -108,6 +108,14 @@ Mở /letters hoặc chọn “Gửi thư”. Các bước đăng nhập, tạo 
 Tài khoản cần xác minh. LocalInbox chỉ giữ mã trong bộ nhớ và không gửi email thật. Để chạy thử mà không cần tài khoản sẵn có, dùng DY_WEB_E2E như DY-09. Bài kiểm thử tạo một tài khoản giả đã xác minh trong schema thử nghiệm, chạy cả web khách và người gửi. Tắt biến này nếu chỉ thử API. Không dùng thông tin đăng nhập thử nghiệm ngoài bài test.
 
 V009 ghi hoạt động thành công cùng giao dịch từ thời điểm nâng cấp. GET /api/v1/me/activity trả tối đa 100 sự kiện mới nhất, chỉ có loại, thời gian UTC và tám ký tự cuối của mã thư. Lịch sử không chứa nội dung, địa chỉ, đáp án hoặc mã xác thực. Cần chạy worker như DY-07 để xử lý lịch đến hạn.
+
+### DY-11 — Tệp riêng tư và MySQL trên Railway
+
+Đặt `SPRING_PROFILES_ACTIVE=railway,release-worker` trên API có chạy worker. Profile railway bao gồm mysql, dùng các biến tham chiếu `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD` từ dịch vụ MySQL Railway qua mạng riêng. Kết nối yêu cầu TLS. Kiểm tra TLS và sao lưu schema trước khi khởi động vì Flyway tự chạy. API nhận cổng từ PORT hoặc SERVER_PORT. Môi trường local vẫn dùng profile mysql và Compose.
+
+Chỉ đặt `CLOUDINARY_URL` và `DY_DATA_KEY` trong môi trường API và worker. Giữ nguyên khóa dữ liệu 32 byte dạng Base64 và sao lưu riêng. Cấu hình `CLAMD_HOST` và `CLAMD_PORT` (mặc định 3310) tới clamd nội bộ, cho phép quét luồng ít nhất 10 MiB. Thiếu dịch vụ thì API từ chối tải lên. Không đưa các giá trị này vào Next.js hoặc Git.
+
+Lưu nháp trước khi thêm tối đa năm ảnh JPEG/PNG (5 MiB mỗi ảnh, 16 triệu điểm ảnh) và một bản MP3 hoặc WAV PCM (10 MiB). API quét trong bộ nhớ, ghi lại ảnh bỏ metadata, mã hóa rồi lưu dạng raw authenticated bằng tên ngẫu nhiên. Trình duyệt chỉ nhận tệp qua API kiểm quyền. V010 lưu liên kết theo phiên bản và hàng đợi dọn tệp. Worker kiểm tra mỗi phút, chờ một giờ với tải lên dang dở và thử lại sau 15 phút nếu xóa lỗi. Thu hồi chặn tải mới, không xóa được bản người đọc đã lưu.
 
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
@@ -220,7 +228,7 @@ Dùng một backend chia package theo nghiệp vụ. Mỗi module phát triển 
 | notifications | Outbox, adapter email, thông báo đẩy và retry |
 | audit, shared | Nhật ký tối thiểu, lỗi chung, Clock và mã tương quan |
 
-Chọn Spring Data JPA, Flyway và MySQL cho DY-02. Testcontainers dùng MySQL thật khi kiểm thử tích hợp. Tệp lưu ở S3 hoặc R2 private. Redis chỉ bổ sung khi nhiều instance cần dùng chung hạn mức. Dùng Spring Scheduler và lưu lịch trong DB trước khi cân nhắc Quartz. Môi trường local dùng hộp thư thử, không gửi đến địa chỉ thật.
+Chọn Spring Data JPA, Flyway và MySQL cho DY-02. Testcontainers dùng MySQL thật khi kiểm thử tích hợp. Tệp mã hóa lưu trên Cloudinary. MySQL triển khai trên Railway. Redis chỉ bổ sung khi nhiều instance cần dùng chung hạn mức. Dùng Spring Scheduler và lưu lịch trong DB trước khi cân nhắc Quartz. Môi trường local dùng hộp thư thử, không gửi đến địa chỉ thật.
 
 <a id="data"></a>
 ## 5. Mô hình dữ liệu đề xuất
@@ -365,3 +373,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | DY-09 web khách qua cục bộ | Typecheck, build, Playwright Chrome với fixture và với Spring/MySQL 8.0.46 qua. Maven 12/12. Đã thử 360/390/768/1440 px, chữ 200%, bàn phím, liên kết, lỗi mã, ngoại tuyến, đóng và Back/Forward. | Dừng tại DY-09 theo yêu cầu. Chưa thử máy thật, Safari, trình đọc màn hình, zoom toàn trang hoặc CI MySQL 8.4. Android tạm dừng. |
 | 30/12/2026 | DY-10 web người gửi qua cục bộ | OpenAPI, V009, Maven 12/12 trên MySQL 8.0.46, typecheck, build và Playwright Chrome qua. Đã thử đăng nhập bằng tài khoản giả, liên hệ, nháp, xem trước 360/390/768/1440 px, mã riêng, hẹn giờ Việt Nam, tải lại, thu hồi, lịch sử riêng và đăng xuất. | DY-11 tệp riêng tư. Android vẫn tạm dừng. Chưa thử CI MySQL 8.4, Flutter, Safari, máy thật, trình đọc màn hình hay email thật. |
 | 30/12/2026 | Tích hợp DY-01 đến DY-10 | Giữ đủ lịch sử các nhánh và quy tắc làm việc từ origin/dev. Test định danh, typecheck, build và Playwright với fixture qua cục bộ. | Kiểm tra CI trên dev sau push. DY-11 là mốc phát triển kế tiếp. Android tiếp tục tạm dừng. |
+| 31/12/2026 | DY-11 API và web qua cục bộ | V010, OpenAPI 24 đường dẫn, Maven 17/17 với MySQL 8.0.46, profile Railway qua TLS cục bộ, typecheck, build, Playwright khách và người gửi 360/390/768/1440 px. Đã thử lỗi lưu, EXIF, WAV, tải chéo và thu hồi. | Cloudinary và clamd mô phỏng, chưa chạy trên Railway, thiết bị thật hoặc trình đọc màn hình. Android DY-12/13 tạm dừng. Tiếp theo DY-14. |

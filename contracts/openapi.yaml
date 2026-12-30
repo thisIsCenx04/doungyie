@@ -9,6 +9,89 @@ info:
     Resetting a password revokes every session. Logout revokes the current session.
   version: 0.1.0
 paths:
+  /api/v1/letters/{id}/attachments:
+    post:
+      operationId: attachFile
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        description: Raw file bytes. Maximum five JPEG or PNG images up to 5 MiB each and one MP3 or PCM WAV up to 10 MiB.
+        content:
+          image/jpeg:
+            schema: {type: string, format: binary}
+          image/png:
+            schema: {type: string, format: binary}
+          audio/mpeg:
+            schema: {type: string, format: binary}
+          audio/wav:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: Saved draft with a new version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/attachments/{fileId}:
+    get:
+      operationId: ownerFile
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: path, name: fileId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Private bytes, no-store
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+            audio/mpeg:
+              schema: {type: string, format: binary}
+            audio/wav:
+              schema: {type: string, format: binary}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: removeAttachment
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: path, name: fileId, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Saved draft with a new version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/reading-session/files/{fileId}:
+    get:
+      operationId: guestFile
+      security: [{reading: []}]
+      parameters:
+        - {in: path, name: fileId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Private bytes, no-store
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+            audio/mpeg:
+              schema: {type: string, format: binary}
+            audio/wav:
+              schema: {type: string, format: binary}
+        default:
+          $ref: '#/components/responses/OwnerError'
   /api/v1/me/activity:
     get:
       operationId: myActivity
@@ -457,7 +540,7 @@ components:
       scheme: bearer
   responses:
     OwnerError:
-      description: Invalid request (400), unauthorized (401), unavailable resource (404), conflict (409), or encryption unavailable (503)
+      description: Invalid request (400), unauthorized (401), unavailable resource (404), conflict (409), file too large (413), or service unavailable (503)
       content:
         application/json:
           schema:
@@ -479,6 +562,15 @@ components:
               requestId:
                 type: string
   schemas:
+    Attachments:
+      type: array
+      items:
+        type: object
+        required: [id, mediaType, bytes]
+        properties:
+          id: {type: string, format: uuid}
+          mediaType: {type: string, enum: [image/jpeg, image/png, audio/mpeg, audio/wav]}
+          bytes: {type: integer}
     Lookup:
       type: object
       required: [code]
@@ -534,6 +626,7 @@ components:
       properties:
         label: {type: string}
         content: {type: string}
+        attachments: {$ref: '#/components/schemas/Attachments'}
     Publish:
       type: object
       required: [mode, visibility]
@@ -597,6 +690,7 @@ components:
           required: [content]
           properties:
             content: {type: string}
+            attachments: {$ref: '#/components/schemas/Attachments'}
             releaseAt: {type: string, format: date-time, nullable: true}
             timezone: {type: string, nullable: true}
     ProfileEdit:

@@ -1,3 +1,4 @@
+import { Media } from '../media';
 import { useState } from 'react';
 import { api, Contact, Draft, localTime } from './client';
 
@@ -66,12 +67,18 @@ export function Composer({draft,contacts,add,run,done}:Props) {
       </div>
       <div role="status">{notice}</div>
     </form>}
+    {!adding && (saved && !dirty
+      ? <Media items={saved.attachments} letter={saved.id} editor={{draft:saved,run,change:next=>{
+          setSaved(next);
+          setNotice('Đã cập nhật tệp.');
+        }}}/>
+      : <p className="hint">Lưu nháp để thêm ảnh hoặc ghi âm.</p>)}
   </>;
   if (!saved || !contact) return null;
   return <>
     <h1>{step==='preview' ? 'Xem trước' : step==='schedule' ? 'Thời điểm mở thư' : 'Kiểm tra lần cuối'}</h1>
     <p>Gửi đến <strong>{contact.alias}</strong> · {contact.email}</p>
-    <section className="paper"><h2>{label}</h2><article>{content}</article></section>
+    <section className="paper"><h2>{label}</h2><article>{content}</article><Media items={saved.attachments} letter={saved.id}/></section>
     {step==='preview' && <form method="post" autoComplete="off" onSubmit={e=>{
       e.preventDefault();
       const fields = new FormData(e.currentTarget);
