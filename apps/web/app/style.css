@@ -34,3 +34,6 @@ article { white-space: pre-wrap; margin-bottom: 2.5rem; font: 1.3rem/1.8 Georgia
 .media img { max-height: 65vh; object-fit: contain; }
 .media-item { padding-block: 1rem; border-top: 1px solid #dacfc0; }
 .media-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+
+details { margin-block: 1rem; }
+summary { cursor: pointer; padding-block: .65rem; text-decoration: underline; text-underline-offset: .25rem; }

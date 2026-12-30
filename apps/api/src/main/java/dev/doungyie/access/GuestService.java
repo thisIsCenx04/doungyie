@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Profile("mysql")
-class GuestService {
+public class GuestService {
     private final JdbcClient db;
     private final AccessChecks access;
     private final Clock clock;
@@ -82,7 +82,7 @@ class GuestService {
 
     private ApiProblem expired() { return new ApiProblem(401, "UNAUTHORIZED"); }
 
-    AccessChecks.Grant fileGrant(String token) {
+    public AccessChecks.Grant fileGrant(String token) {
         if (token == null || !token.matches("[a-zA-Z0-9_-]{43}")) throw expired();
         var time = now();
         return db.sql("""

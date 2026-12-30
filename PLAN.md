@@ -16,7 +16,7 @@ DoungYie lưu thư, hình ảnh và giọng nói để một người có thể 
 | contracts, infra | OpenAPI cho health và Compose MySQL 8.4 tùy chọn | Migrations, môi trường staging, kho tệp riêng |
 | tests, .github | Thư mục integration và E2E, workflow CI | Kiểm thử nghiệp vụ xuyên hệ thống |
 
-**Trạng thái nhánh DY-11.** Bảng trên mô tả ZIP ban đầu. Web khách và người gửi đã kết nối API cho thư văn bản, ảnh và ghi âm. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
+**Trạng thái nhánh DY-14.** Bảng trên mô tả ZIP ban đầu. Web khách và người gửi đã kết nối API cho thư văn bản, ảnh và ghi âm. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
 
 ### Chạy trên Windows bằng PowerShell
 
@@ -116,6 +116,14 @@ V009 ghi hoạt động thành công cùng giao dịch từ thời điểm nâng
 Chỉ đặt `CLOUDINARY_URL` và `DY_DATA_KEY` trong môi trường API và worker. Giữ nguyên khóa dữ liệu 32 byte dạng Base64 và sao lưu riêng. Cấu hình `CLAMD_HOST` và `CLAMD_PORT` (mặc định 3310) tới clamd nội bộ, cho phép quét luồng ít nhất 10 MiB. Thiếu dịch vụ thì API từ chối tải lên. Không đưa các giá trị này vào Next.js hoặc Git.
 
 Lưu nháp trước khi thêm tối đa năm ảnh JPEG/PNG (5 MiB mỗi ảnh, 16 triệu điểm ảnh) và một bản MP3 hoặc WAV PCM (10 MiB). API quét trong bộ nhớ, ghi lại ảnh bỏ metadata, mã hóa rồi lưu dạng raw authenticated bằng tên ngẫu nhiên. Trình duyệt chỉ nhận tệp qua API kiểm quyền. V010 lưu liên kết theo phiên bản và hàng đợi dọn tệp. Worker kiểm tra mỗi phút, chờ một giờ với tải lên dang dở và thử lại sau 15 phút nếu xóa lỗi. Thu hồi chặn tải mới, không xóa được bản người đọc đã lưu.
+
+### DY-14 — Báo cáo và tạm dừng thư
+
+Người gửi yêu cầu kiểm tra từ chi tiết thư đã hẹn hoặc đã phát hành. Khách báo nhầm người nhận trong phiên đọc. Mỗi thư ghi một báo cáo, không có ô nhập nội dung hoặc thông tin liên hệ. Báo cáo không tự chặn phát hành. Người gửi có thể thu hồi ngay.
+
+V011 thêm delivery_reports và support_operators, mặc định chưa cấp quyền cho ai. Chỉ quản trị viên DB cấp vai trò cho tài khoản hỗ trợ chuyên biệt đã xác minh. Trong cùng giao dịch, thu hồi mọi phiên tài khoản khi cấp hoặc gỡ vai trò. Không dùng tài khoản cá nhân. Mỗi yêu cầu kiểm tra lại vai trò. Phiên hỗ trợ chỉ có quyền nghiệp vụ xem hàng đợi và tạm dừng qua API, không có quyền người gửi hoặc quyền đọc khách.
+
+GET /api/v1/support/reports trả tối đa 100 báo cáo cũ nhất đang chờ với mã báo cáo, nguồn và giờ UTC. POST /api/v1/support/reports/{id}/pause chỉ nhận mã báo cáo. Giới hạn 10 lần tạm dừng mỗi nhân viên trong 15 phút. Ghi nhận người xử lý và thời gian, chuyển sang PAUSED, hủy thông báo chờ, vô hiệu thử thách và phiên đọc trong một giao dịch. Chủ thư thấy thay đổi trong lịch sử và vẫn thu hồi được. Hỗ trợ không có quyền tự mở lại. Trước beta cần thống nhất quy trình duyệt mở lại và thời hạn giữ nhật ký.
 
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
@@ -374,3 +382,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 30/12/2026 | DY-10 web người gửi qua cục bộ | OpenAPI, V009, Maven 12/12 trên MySQL 8.0.46, typecheck, build và Playwright Chrome qua. Đã thử đăng nhập bằng tài khoản giả, liên hệ, nháp, xem trước 360/390/768/1440 px, mã riêng, hẹn giờ Việt Nam, tải lại, thu hồi, lịch sử riêng và đăng xuất. | DY-11 tệp riêng tư. Android vẫn tạm dừng. Chưa thử CI MySQL 8.4, Flutter, Safari, máy thật, trình đọc màn hình hay email thật. |
 | 30/12/2026 | Tích hợp DY-01 đến DY-10 | Giữ đủ lịch sử các nhánh và quy tắc làm việc từ origin/dev. Test định danh, typecheck, build và Playwright với fixture qua cục bộ. | Kiểm tra CI trên dev sau push. DY-11 là mốc phát triển kế tiếp. Android tiếp tục tạm dừng. |
 | 31/12/2026 | DY-11 API và web qua cục bộ | V010, OpenAPI 24 đường dẫn, Maven 17/17 với MySQL 8.0.46, profile Railway qua TLS cục bộ, typecheck, build, Playwright khách và người gửi 360/390/768/1440 px. Đã thử lỗi lưu, EXIF, WAV, tải chéo và thu hồi. | Cloudinary và clamd mô phỏng, chưa chạy trên Railway, thiết bị thật hoặc trình đọc màn hình. Android DY-12/13 tạm dừng. Tiếp theo DY-14. |
+| 31/12/2026 | DY-14 API hỗ trợ và báo cáo web qua cục bộ | CI DY-11 xanh. V011, OpenAPI 28 đường dẫn, Maven 19/19 MySQL 8.0.46, typecheck, build và Playwright khách, người gửi qua. Thử 11 lịch cùng giờ, hạn mức 10, chặn hỗ trợ đọc thư và hủy thông báo. | Chưa cấp vai trò thật. Android vẫn dừng. Có thể diễn tập AT-10 độc lập trước khi đủ điều kiện beta DY-15. |

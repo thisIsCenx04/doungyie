@@ -97,15 +97,19 @@ public class ReleaseService {
                 .params(l.id(), key.toString()).query(Long.class).optional().isEmpty()) throw ApiProblem.conflict();
             return new Result(l.state(), l.version());
         }
-        if (!"ARMED".equals(l.state()) && !"RELEASED".equals(l.state())) throw ApiProblem.conflict();
+        if (!"ARMED".equals(l.state()) && !"RELEASED".equals(l.state()) && !"PAUSED".equals(l.state())) throw ApiProblem.conflict();
         db.sql("UPDATE letters SET state='REVOKED',updated_at=? WHERE id=?").params(now(), l.id()).update();
         db.sql("UPDATE release_policies SET revoke_key=? WHERE letter_id=?").params(key.toString(), l.id()).update();
-        db.sql("UPDATE notification_outbox SET status='CANCELLED' WHERE letter_id=? AND status='PENDING'")
-            .param(l.id()).update();
-        db.sql("UPDATE access_challenges SET consumed=TRUE,verifier=NULL WHERE letter_id=?").param(l.id()).update();
-        db.sql("UPDATE access_sessions SET revoked_at=? WHERE letter_id=? AND revoked_at IS NULL")
-            .params(now(), l.id()).update();
+        stopDelivery(l.id());
         activity.record(l.id(), "REVOKED");
         return new Result("REVOKED", l.version());
+    }
+
+    public void stopDelivery(long letter) {
+        db.sql("UPDATE notification_outbox SET status='CANCELLED' WHERE letter_id=? AND status='PENDING'")
+            .param(letter).update();
+        db.sql("UPDATE access_challenges SET consumed=TRUE,verifier=NULL WHERE letter_id=?").param(letter).update();
+        db.sql("UPDATE access_sessions SET revoked_at=? WHERE letter_id=? AND revoked_at IS NULL")
+            .params(now(), letter).update();
     }
 }

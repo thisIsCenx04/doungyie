@@ -38,24 +38,27 @@ class IdentitySecurity {
         return http.csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
+                .requestMatchers("/api/v1/support/**").hasAuthority("SUPPORT")
                 .requestMatchers(HttpMethod.GET, "/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/lookup", "/api/v1/challenges",
-                    "/api/v1/challenges/*/verify", "/api/v1/challenges/*/answer").permitAll()
+                    "/api/v1/challenges/*/verify", "/api/v1/challenges/*/answer", "/api/v1/reading-session/reports").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/reading-session", "/api/v1/reading-session/files/*").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/reading-session").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/verify",
                     "/api/v1/auth/login", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/letters/*/publish").hasAuthority("VERIFIED")
-                .anyRequest().authenticated())
+                .anyRequest().hasAuthority("VERIFIED"))
             .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized))
             .oauth2ResourceServer(server -> server.authenticationEntryPoint(unauthorized)
                 .opaqueToken(opaque -> opaque.introspector(token -> {
                     var service = services.getIfAvailable();
                     if (service == null) throw new BadOpaqueTokenException("Invalid session");
-                    String id = service.authenticate(token).orElseThrow(
-                        () -> new BadOpaqueTokenException("Invalid session")).toString();
+                    var session = service.authenticate(token).orElseThrow(
+                        () -> new BadOpaqueTokenException("Invalid session"));
+                    String id = Long.toString(session.id());
                     return new DefaultOAuth2AuthenticatedPrincipal(id, Map.of("sub", id),
-                        List.of(new SimpleGrantedAuthority("VERIFIED")));
+                        List.of(new SimpleGrantedAuthority(session.support() ? "SUPPORT" : "VERIFIED")));
                 }))).build();
     }
 }

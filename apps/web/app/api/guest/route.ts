@@ -35,6 +35,10 @@ export async function POST(req: NextRequest) {
       path = 'challenges/' + id + '/' + action;
       payload = action === 'verify' ? {proof: value} : {answer: value};
       break;
+    case 'report':
+      path = 'reading-session/reports';
+      headers.set('X-Reading-Token', req.cookies.get(cookie)?.value ?? '');
+      break;
     case 'read':
     case 'close':
       path = 'reading-session';
@@ -61,7 +65,7 @@ export async function POST(req: NextRequest) {
       response = reply(200);
       response.cookies.set(cookie, token, {...options, maxAge: 3600});
     } else {
-      response = reply(200, action === 'close' ? {} : await upstream.json());
+      response = reply(200, action === 'close' || action === 'report' ? {} : await upstream.json());
     }
   } catch {
     response = reply(503);

@@ -10,6 +10,7 @@ const routes = {
   recipients:['GET','recipients?limit=100'], contact:['POST','recipients'],
   letters:['GET','letters?limit=100'], create:['POST','letters'], read:['GET','letters/:id'],
   save:['PATCH','letters/:id'], access:['PUT','letters/:id/access'],
+  report:['POST','letters/:id/reports'],
   publish:['POST','letters/:id/publish'], revoke:['POST','letters/:id/revoke']
 } as const;
 

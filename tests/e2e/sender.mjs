@@ -53,6 +53,9 @@ export async function senderFlow(browser, origin, password) {
   await page.getByText('Dành cho B', {exact:true}).click();
   await visible('Asia/Ho_Chi_Minh');
   assert.equal(await page.locator('time').getAttribute('datetime'), '2040-05-01T03:30:00Z');
+  await page.getByText('Gửi báo cáo cho hỗ trợ').click();
+  await press('Yêu cầu kiểm tra');
+  await visible('Đã gửi báo cáo cho bộ phận hỗ trợ.');
   await press('Thu hồi');
   await press('Xác nhận thu hồi');
   await visible('Đã thu hồi');

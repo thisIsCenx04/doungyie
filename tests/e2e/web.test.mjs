@@ -99,6 +99,11 @@ test('Khách mở đúng thư, đóng phiên và không khôi phục nội dung 
   assert.ok(cookie?.httpOnly && cookie.secure && cookie.sameSite === 'Strict');
   assert.equal(await page.locator('article b, article i').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  if (live) {
+    await page.getByText('Thư này không dành cho bạn?').click();
+    await page.getByRole('button',{name:'Báo nhầm người nhận'}).click();
+    await page.getByText('Đã gửi báo cáo cho bộ phận hỗ trợ.').waitFor();
+  }
   await page.getByRole('button', {name:'Đóng thư'}).click();
   await page.getByLabel('Mã hồ sơ').waitFor();
   assert.equal(active, false);
