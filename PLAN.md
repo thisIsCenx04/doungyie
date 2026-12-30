@@ -16,7 +16,7 @@ DoungYie lưu thư, hình ảnh và giọng nói để một người có thể 
 | contracts, infra | OpenAPI cho health và Compose MySQL 8.4 tùy chọn | Migrations, môi trường staging, kho tệp riêng |
 | tests, .github | Thư mục integration và E2E, workflow CI | Kiểm thử nghiệp vụ xuyên hệ thống |
 
-**Giới hạn hiện tại.** Hai giao diện dùng dữ liệu giả. Chưa liên lạc với API và chưa nhận thư thật. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 là thiết kế đề xuất.
+**Trạng thái nhánh DY-10.** Bảng trên mô tả ZIP ban đầu. Web khách và người gửi đã kết nối API cho thư văn bản. App vẫn dùng dữ liệu giả, Android tạm dừng. Không nhập thông tin riêng tư vào bản thử. Các mục từ phần 2 bao gồm cả thiết kế tương lai.
 
 ### Chạy trên Windows bằng PowerShell
 
@@ -34,7 +34,7 @@ npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ~~~
 
-Mở http://localhost:3000 và bấm “Gửi B”. Chỉ hướng dẫn xác thực xuất hiện. Có thể đổi cổng bằng `npm --prefix apps/web run dev -- -p 3001`.
+Mở http://localhost:3000 và nhập mã hồ sơ. Để tra cứu cần chạy API với profile mysql, khóa DY_DATA_KEY và dữ liệu thử đã phát hành. Có thể đổi cổng bằng `npm --prefix apps/web run dev -- -p 3001`.
 
 ~~~powershell
 flutter doctor
@@ -50,6 +50,64 @@ flutter run
 Script tạo hai thư mục nền tảng từ mẫu Flutter trong thư mục tạm, giữ nguyên lib và test. Nếu đã có một nền tảng, kiểm tra phần thiếu trước khi sinh bổ sung. Android chạy trên Windows qua máy ảo hoặc thiết bị. Cần macOS và Xcode để build iOS. Xác nhận lại application ID dev.doungyie.doungyie trước khi phát hành.
 
 MySQL chưa cần cho health. Từ DY-02, nếu dùng Docker, sao chép infra/.env.example thành infra/.env, đặt hai mật khẩu riêng và chạy `docker compose --env-file infra/.env -f infra/compose.yaml up -d`. Cổng 3307 tránh trùng XAMPP. Có thể dùng MySQL 8.4 cục bộ cùng schema doungyie. Chỉ cấp tài khoản ứng dụng quyền trên schema đó. Dùng `down` để dừng, giữ volume.
+
+### DY-02 · Chạy API với MySQL
+
+Mặc định /health chạy độc lập. Để dùng MySQL, đặt DB_PASSWORD của tài khoản doungyie trong môi trường của tiến trình API. Compose chỉ đọc infra/.env cho container. Spring dùng DB_HOST mặc định 127.0.0.1 và DB_PORT mặc định 3307. Chỉ bật profile dưới đây trên schema doungyie dành cho phát triển vì Flyway tự chạy khi khởi động.
+
+~~~powershell
+mvn -f apps/api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=mysql"
+~~~
+
+V001 tạo users. V002 tạo user_profiles và user_settings, bổ sung thiết lập riêng tư cho tài khoản đã có. Từ DY-03, khi đăng ký cần tạo user_settings cùng giao dịch với users.
+
+Chạy `mvn -B -f apps/api/pom.xml clean verify "-Dmysql.it=true"` với Docker để Testcontainers tạo MySQL 8.4 riêng như CI. Nếu thiếu Docker, đặt DY_TEST_URL theo mẫu `jdbc:mysql://127.0.0.1:33863/doungyie_test2`, DY_TEST_USER và DY_TEST_PASSWORD cho schema thử nghiệm trống. Mỗi lần dùng schema mới có tên doungyie_test kèm số tùy chọn. Test giữ dữ liệu giả để đối chiếu và không xóa bảng.
+
+### DY-03 · Xác thực cục bộ
+
+Profile mysql bật sáu API trong contracts/openapi.yaml. Đăng ký bằng email, sau đó đặt mật khẩu khi xác minh. Mã xác minh và khôi phục dùng một lần trong 15 phút, chờ 60 giây trước khi cấp lại. Session Bearer có hạn một giờ. Đặt lại mật khẩu thu hồi mọi phiên. API kiểm tra trạng thái ACTIVE và email_verified_at mỗi lần dùng phiên.
+
+Chỉ dùng dữ liệu giả. LocalInbox giữ tối đa 100 tin trong bộ nhớ tiến trình, không gửi thư thật và không có API đọc mã. IdentityTest dùng fake sender và đồng hồ cố định để thử trọn luồng. Khi thử ngoài Docker cần thêm DY_AUTH_TEST_URL trỏ vào schema trống riêng, ví dụ jdbc:mysql://127.0.0.1:33863/doungyie_auth_test3, cùng tài khoản test với DY-02.
+
+Giới hạn hiện tại là 30 yêu cầu xác thực mỗi phút theo IP trực tiếp trên một tiến trình. Trước khi đưa lên staging cần thay hộp thư giả, kiểm tra giới hạn sau proxy và thiết lập dọn token hết hạn. Web cần cổng cùng origin, cookie bảo mật và kiểm tra CSRF khi tích hợp. Đường dẫn phát hành hiện chỉ tồn tại trong test.
+
+### DY-04 · Hồ sơ và danh bạ
+
+Đặt DY_DATA_KEY bằng khóa ngẫu nhiên 32 byte mã hóa Base64 chuẩn, giữ ổn định trong kho bí mật ngoài Git và DB. Mất khóa sẽ không đọc lại được dữ liệu. Khi thiếu khóa, thao tác cần mã hóa hay giải mã trả 503. Email người nhận được mã hóa AES-GCM, gắn với chủ và mã liên hệ. Biệt danh chỉ dùng làm nhãn, không điền địa chỉ liên hệ vào nhãn.
+
+Test tạo khóa riêng trong bộ nhớ. Khi chạy mysql.it ngoài Docker, thêm DY_OWNER_TEST_URL trỏ đến schema trống riêng theo mẫu jdbc:mysql://127.0.0.1:33863/doungyie_owner_test4, cùng tài khoản test.
+
+### DY-05 · Bản nháp
+
+POST /api/v1/letters nhận Idempotency-Key dạng UUID do client tạo riêng cho mỗi nháp. Gửi lại cùng khóa và dữ liệu khi nháp vẫn ở phiên bản đầu trả cùng thư. Khi nội dung khác hoặc đã chỉnh sửa, server trả 409. Sau khi xóa nháp, khóa không còn được giữ. GET trả ETag của phiên bản. PATCH và DELETE yêu cầu If-Match dạng "1". Khi xung đột, tải lại trước khi chọn nội dung cần giữ.
+
+Nội dung từng phiên bản dùng DY_DATA_KEY với ngữ cảnh chủ, thư và phiên bản. Nhãn hiển thị không mã hóa. Khi người nhận có thư, không được đổi email hoặc xóa liên hệ. Hãy tạo người nhận mới và sửa bản nháp nếu cần chuyển thư.
+
+### DY-06 · Xác thực người nhận
+
+Sau khi soạn xong, gọi PUT /api/v1/letters/{id}/access với If-Match. Thao tác tăng phiên bản. Nếu sửa nháp tiếp, cần thiết lập lại quyền nhận. CODE trả mã ngẫu nhiên một lần cho chủ thư để trao riêng, tiêu thụ sau khi khách trả lời đúng. OTP dùng hộp thư giả trong bộ nhớ. Câu hỏi được mã hóa, đáp án chuẩn hóa rồi băm từng biến thể bằng Argon2id.
+
+Thử thách tồn tại 5 phút. Sau 5 lỗi trong 15 phút, giới hạn theo nguồn và thử thách. Chờ 60 giây khi gửi lại OTP. Chỉ dùng một tiến trình phát triển, các nhóm giới hạn nguồn và đích dùng giá trị ngẫu nhiên cục bộ, thay đổi khi khởi động lại. Trước staging cần giới hạn dùng chung giữa các tiến trình và kiểm tra tải.
+
+### DY-07 · Phát hành thử
+
+POST publish và revoke nhận If-Match theo phiên bản thư và Idempotency-Key dạng UUID riêng cho từng thao tác trên từng thư. Chỉ phát hành khi đã có cấu hình quyền nhận khớp phiên bản. Chọn DIRECT hoặc SCHEDULED cùng PUBLIC hay PRIVATE. Lịch cần mốc UTC trong tương lai chính xác tới microsecond và múi giờ IANA. Bản đã hẹn không cho sửa. Thu hồi để dừng và tạo nháp khác nếu muốn thay người nhận.
+
+Chạy với profile mysql,release-worker để kiểm tra lịch mỗi 10 giây. Nếu chỉ bật mysql, lịch chờ worker. Sự kiện gửi nằm trong notification_outbox cùng giao dịch, không có nội dung hay địa chỉ. Chưa nối nhà cung cấp. Khi thu hồi, sự kiện đang chờ bị hủy.
+
+### DY-09 · Web khách
+
+Next.js nhận liên kết `/#profile=<publicCode>` và `/#letter=<publicId>`, rồi xóa phần sau dấu #. Các bước tra cứu, xác thực và đọc dùng chung trang để tránh lưu nội dung nhạy cảm trong lịch sử. Không đặt mã xác thực hoặc đáp án trong liên kết. Route POST /api/guest kiểm tra Origin, dùng cookie phiên HttpOnly, Secure, SameSite=Strict và không cache. Sử dụng HTTPS ngoài localhost. DY_API_ORIGIN mặc định http://127.0.0.1:8080. Đặt DY_WEB_ORIGIN bằng origin công khai chính xác, không có dấu / cuối, nếu chạy sau proxy. Hai biến chỉ dùng trên server.
+
+Chạy `npm --prefix apps/web run build` rồi `node --test tests/e2e/web.test.mjs` với Chrome để thử fixture năm thư. Để chạy xuyên hệ thống sau build, đặt `$env:DY_WEB_E2E="true"` rồi chạy Maven với mysql.it như DY-02. OwnerApiTest khởi động API, tạo fixture biệt lập, chạy Playwright trên bản web đã build và ghi kết quả trong apps/api/target/guest-web.log. Không cần khởi động dịch vụ thủ công cho ca này.
+
+### DY-10 · Web người gửi
+
+Mở /letters hoặc chọn “Gửi thư”. Các bước đăng nhập, tạo liên hệ, lưu nháp, xem trước, tạo mã riêng, xác nhận thời điểm mở, thu hồi và lịch sử cùng nằm trên trang này. Mã riêng chỉ hiện trong bước thiết lập. Cần lưu mã trước khi xác nhận và trao riêng cho người nhận. Không đưa mã vào liên kết. Web dùng cookie __Host-dy-owner tách khỏi phiên đọc, dùng chung DY_API_ORIGIN và DY_WEB_ORIGIN với DY-09.
+
+Tài khoản cần xác minh. LocalInbox chỉ giữ mã trong bộ nhớ và không gửi email thật. Để chạy thử mà không cần tài khoản sẵn có, dùng DY_WEB_E2E như DY-09. Bài kiểm thử tạo một tài khoản giả đã xác minh trong schema thử nghiệm, chạy cả web khách và người gửi. Tắt biến này nếu chỉ thử API. Không dùng thông tin đăng nhập thử nghiệm ngoài bài test.
+
+V009 ghi hoạt động thành công cùng giao dịch từ thời điểm nâng cấp. GET /api/v1/me/activity trả tối đa 100 sự kiện mới nhất, chỉ có loại, thời gian UTC và tám ký tự cuối của mã thư. Lịch sử không chứa nội dung, địa chỉ, đáp án hoặc mã xác thực. Cần chạy worker như DY-07 để xử lý lịch đến hạn.
 
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
@@ -296,3 +354,12 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | Ngày | Hạng mục | Bằng chứng | Việc tiếp theo |
 |---|---|---|---|
 | 30/12/2026 | Khởi tạo | mvn verify, Next build, typecheck, test HTML, dart analyze và Flutter widget test đã qua. Chưa chạy CI hoặc thiết bị thật | DY-01, xác minh CI và thiết bị trước khi bắt đầu lưu dữ liệu |
+| 30/12/2026 | DY-02 qua cục bộ trên MySQL 8.0.46 | Maven clean verify với mysql.it qua 2/2. Đã thử schema trống, nâng cấp V001 lên V002 giữ tài khoản giả, chạy lại và kiểm tra riêng tư. HealthTest qua với profile mysql. | Android tạm dừng. DY-01 ở cfd6b48. Chưa có Docker để xác minh MySQL 8.4. Kiểm tra CI qua PR vào dev khi được phép push, sau đó chốt OpenAPI cho DY-03. |
+| 30/12/2026 | DY-03 API qua cục bộ | OpenAPI hợp lệ. Maven clean verify với mysql.it qua 4/4 trên MySQL 8.0.46, gồm V003, HTTP xác thực, chặn phát hành trên route thử và giới hạn yêu cầu. Web typecheck, build, test HTML qua. | Android tạm dừng, thiếu Flutter và Docker. Chờ CI MySQL 8.4. DY-04 chốt hợp đồng hồ sơ và người nhận. Thử lại quyền trên API phát hành thật ở DY-07. |
+| 30/12/2026 | DY-04 API qua cục bộ | V004 danh bạ, hồ sơ và kiểm tra quyền theo phiên. Maven 5/5 MySQL 8.0.46 và 1 test mã hóa riêng qua. OpenAPI, npm ci, typecheck, build, test HTML qua. | DY-05 gắn khóa ngoại và thử chặn xóa người nhận có thư. Chưa thử MySQL 8.4 và Flutter. Android tạm dừng. |
+| 30/12/2026 | DY-05 API qua cục bộ | V005, Maven 7/7 MySQL 8.0.46. Hai lần lưu đồng thời chỉ một thành công, thử lại không nhân đôi, chặn truy cập chéo và xóa liên hệ đang dùng. Test log từng đỏ, sau sửa không thấy chuỗi mẫu. OpenAPI, web typecheck, build và HTML qua. | DY-06 bảo vệ quyền nhận. Chưa chạy Flutter, CI MySQL 8.4. |
+| 30/12/2026 | DY-06 API chủ thư và dịch vụ xác thực qua cục bộ | V006, Maven 10/10 MySQL 8.0.46, OTP đồng thời chỉ một thành công, kiểm tra Unicode, hết hạn, gửi lại, mã riêng và giới hạn. Quét log mẫu sạch. OpenAPI và web qua. | DY-07 thay trạng thái giả bằng luồng phát hành. DY-08 nối HTTP cho khách. Chưa chạy Flutter và CI MySQL 8.4. |
+| 30/12/2026 | DY-07 API qua cục bộ | V007, Maven 11/11 MySQL 8.0.46, API phát hành thật, thử trước giờ và đúng giờ UTC, hai worker chỉ tạo một sự kiện, thu hồi chặn thử thách. OpenAPI và web qua. | DY-08 tra cứu, phiên đọc. Chưa chạy Flutter, CI MySQL 8.4 hay gửi email thật. |
+| 30/12/2026 | DY-08 API qua cục bộ | V008, Maven 12/12 MySQL 8.0.46. Fixture năm nhãn công khai và một riêng. Thử phiên đúng thư, thu hồi, đóng, hết hạn 15 phút và tối đa một giờ. OpenAPI, typecheck, build, test HTML qua. | DY-09 nối web. Tệp chờ DY-11. Chưa chạy Flutter và CI MySQL 8.4. |
+| 30/12/2026 | DY-09 web khách qua cục bộ | Typecheck, build, Playwright Chrome với fixture và với Spring/MySQL 8.0.46 qua. Maven 12/12. Đã thử 360/390/768/1440 px, chữ 200%, bàn phím, liên kết, lỗi mã, ngoại tuyến, đóng và Back/Forward. | Dừng tại DY-09 theo yêu cầu. Chưa thử máy thật, Safari, trình đọc màn hình, zoom toàn trang hoặc CI MySQL 8.4. Android tạm dừng. |
+| 30/12/2026 | DY-10 web người gửi qua cục bộ | OpenAPI, V009, Maven 12/12 trên MySQL 8.0.46, typecheck, build và Playwright Chrome qua. Đã thử đăng nhập bằng tài khoản giả, liên hệ, nháp, xem trước 360/390/768/1440 px, mã riêng, hẹn giờ Việt Nam, tải lại, thu hồi, lịch sử riêng và đăng xuất. | DY-11 tệp riêng tư. Android vẫn tạm dừng. Chưa thử CI MySQL 8.4, Flutter, Safari, máy thật, trình đọc màn hình hay email thật. |

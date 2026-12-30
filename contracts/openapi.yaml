@@ -1,8 +1,34 @@
 openapi: 3.0.3
 info:
   title: DoungYie API
+  description: |
+    Register with an email address, then set the password during verification.
+    Verification and recovery tokens expire after 15 minutes. Repeated requests
+    within 60 seconds do not issue a new token. Authentication routes allow
+    30 requests per source per minute. A 429 response includes Retry-After in seconds.
+    Resetting a password revokes every session. Logout revokes the current session.
   version: 0.1.0
 paths:
+  /api/v1/me/activity:
+    get:
+      operationId: myActivity
+      security: [{bearer: []}]
+      responses:
+        '200':
+          description: Latest 100 successful letter events for the signed-in owner, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [event, reference, occurredAt]
+                  properties:
+                    event: {type: string, enum: [CREATED, UPDATED, ARMED, RELEASED, OPENED, REVOKED, DELETED]}
+                    reference: {type: string, description: Last eight characters of the public letter reference}
+                    occurredAt: {type: string, format: date-time}
+        default:
+          $ref: '#/components/responses/OwnerError'
   /health:
     get:
       operationId: health
@@ -18,3 +44,621 @@ paths:
                   status:
                     type: string
                     enum: [ok]
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Address'
+      responses:
+        '202':
+          description: Accepted regardless of account existence
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/verify:
+    post:
+      operationId: verify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reset'
+      responses:
+        '204':
+          description: Completed
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Verified account session, valid for one hour
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken]
+                properties:
+                  accessToken:
+                    type: string
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      security:
+        - bearer: []
+      responses:
+        '204':
+          description: Completed
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Address'
+      responses:
+        '202':
+          description: Accepted regardless of account existence
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/reset-password:
+    post:
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reset'
+      responses:
+        '204':
+          description: Completed
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/me/profile:
+    get:
+      operationId: myProfile
+      security: [{bearer: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Profile'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    patch:
+      operationId: editProfile
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Profile'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/recipients:
+    get:
+      operationId: listRecipients
+      security: [{bearer: []}]
+      parameters:
+        - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Recipient'}}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    post:
+      operationId: createRecipient
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Contact'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recipient'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/recipients/{id}:
+    patch:
+      operationId: editRecipient
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContactEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recipient'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: deleteRecipient
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      responses:
+        '204':
+          description: Success
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters:
+    get:
+      operationId: listLetters
+      security: [{bearer: []}]
+      parameters:
+        - {in: query, name: after, schema: {type: string, format: uuid}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/LetterSummary'}}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    post:
+      operationId: createDraft
+      security: [{bearer: []}]
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewDraft'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}:
+    get:
+      operationId: getLetter
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    patch:
+      operationId: saveDraft
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DraftEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: deleteDraft
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+      responses:
+        '204':
+          description: Success
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/access:
+    put:
+      operationId: setLetterAccess
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccessSettings'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessResult'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/publish:
+    post:
+      operationId: publish
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Publish'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Publication'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/revoke:
+    post:
+      operationId: revoke
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Publication'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/lookup:
+    post:
+      operationId: lookup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Lookup'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Directory'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/challenges:
+    post:
+      operationId: challenge
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LetterRef'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Challenge'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/challenges/{id}/verify:
+    post:
+      operationId: verifyRecipient
+      security: []
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestProof'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prompt'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/challenges/{id}/answer:
+    post:
+      operationId: answer
+      security: []
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GuestAnswer'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadingToken'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+  /api/v1/reading-session:
+    get:
+      operationId: read
+      security: [{reading: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reading'}
+        default:
+          $ref: '#/components/responses/OwnerError'
+    delete:
+      operationId: closeReading
+      security: [{reading: []}]
+      responses:
+        '204':
+          description: Success
+        default:
+          $ref: '#/components/responses/OwnerError'
+components:
+  securitySchemes:
+    reading:
+      type: apiKey
+      in: header
+      name: X-Reading-Token
+    bearer:
+      type: http
+      scheme: bearer
+  responses:
+    OwnerError:
+      description: Invalid request (400), unauthorized (401), unavailable resource (404), conflict (409), or encryption unavailable (503)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, requestId]
+            properties:
+              code: {type: string}
+              requestId: {type: string}
+    AuthError:
+      description: Invalid request (400), invalid credentials or session (401), or rate limit (429)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, requestId]
+            properties:
+              code:
+                type: string
+              requestId:
+                type: string
+  schemas:
+    Lookup:
+      type: object
+      required: [code]
+      properties:
+        code: {type: string, format: uuid}
+    Directory:
+      type: object
+      required: [displayName, letters]
+      properties:
+        displayName: {type: string}
+        letters:
+          type: array
+          items:
+            type: object
+            required: [ref, label, state]
+            properties:
+              ref: {type: string, format: uuid}
+              label: {type: string}
+              state: {type: string, enum: [LOCKED]}
+    LetterRef:
+      type: object
+      required: [letterRef]
+      properties:
+        letterRef: {type: string, format: uuid}
+    Challenge:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+    GuestProof:
+      type: object
+      required: [proof]
+      properties:
+        proof: {type: string, minLength: 1, maxLength: 64}
+    Prompt:
+      type: object
+      required: [question]
+      properties:
+        question: {type: string}
+    GuestAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer: {type: string, minLength: 1, maxLength: 150}
+    ReadingToken:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string}
+    Reading:
+      type: object
+      required: [label, content]
+      properties:
+        label: {type: string}
+        content: {type: string}
+    Publish:
+      type: object
+      required: [mode, visibility]
+      description: SCHEDULED requires a future UTC instant and IANA time zone. DIRECT forbids both.
+      properties:
+        mode: {type: string, enum: [DIRECT, SCHEDULED]}
+        visibility: {type: string, enum: [PRIVATE, PUBLIC]}
+        releaseAt: {type: string, format: date-time}
+        timezone: {type: string, maxLength: 64}
+    Publication:
+      type: object
+      required: [state, version]
+      properties:
+        state: {type: string, enum: [ARMED, RELEASED, REVOKED]}
+        version: {type: integer, format: int64}
+    AccessSettings:
+      type: object
+      required: [method, question, answers, ignoreCase, ignoreAccents]
+      properties:
+        method: {type: string, enum: [OTP, CODE]}
+        question: {type: string, minLength: 1, maxLength: 300}
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: {type: string, minLength: 1, maxLength: 150}
+        ignoreCase: {type: boolean}
+        ignoreAccents: {type: boolean}
+    AccessResult:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, format: int64}
+        code: {type: string, nullable: true, description: Shown once for CODE only}
+    DraftEdit:
+      type: object
+      minProperties: 1
+      properties:
+        recipientId: {type: integer, format: int64, minimum: 1}
+        label: {type: string, minLength: 1, maxLength: 120}
+        content: {type: string, maxLength: 20000}
+    NewDraft:
+      allOf:
+        - $ref: '#/components/schemas/DraftEdit'
+        - type: object
+          required: [recipientId, label, content]
+    LetterSummary:
+      type: object
+      required: [id, recipientId, label, state, version]
+      properties:
+        id: {type: string, format: uuid}
+        recipientId: {type: integer, format: int64}
+        label: {type: string}
+        state: {type: string}
+        version: {type: integer, format: int64}
+        firstOpenedAt: {type: string, format: date-time, nullable: true}
+    Draft:
+      allOf:
+        - $ref: '#/components/schemas/LetterSummary'
+        - type: object
+          required: [content]
+          properties:
+            content: {type: string}
+            releaseAt: {type: string, format: date-time, nullable: true}
+            timezone: {type: string, nullable: true}
+    ProfileEdit:
+      type: object
+      minProperties: 1
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 120}
+        lookupOptIn: {type: boolean}
+    Profile:
+      type: object
+      required: [publicCode, displayName, lookupOptIn]
+      properties:
+        publicCode: {type: string, nullable: true}
+        displayName: {type: string, nullable: true}
+        lookupOptIn: {type: boolean}
+    ContactEdit:
+      type: object
+      minProperties: 1
+      properties:
+        alias: {type: string, minLength: 1, maxLength: 100}
+        email: {type: string, format: email, maxLength: 254}
+    Contact:
+      allOf:
+        - $ref: '#/components/schemas/ContactEdit'
+        - type: object
+          required: [alias, email]
+    Recipient:
+      allOf:
+        - $ref: '#/components/schemas/Contact'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: integer, format: int64}
+    Address:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    Proof:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+    Password:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+    Credentials:
+      allOf:
+        - $ref: '#/components/schemas/Address'
+        - $ref: '#/components/schemas/Password'
+    Reset:
+      allOf:
+        - $ref: '#/components/schemas/Proof'
+        - $ref: '#/components/schemas/Password'

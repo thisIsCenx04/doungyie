@@ -1,10 +1,30 @@
-body{margin:0;background:#faf6ed;color:#203c37;font:1.05rem/1.55 system-ui}
-main{max-width:42rem;margin:auto;padding:4vh 6vw}
-header,summary{display:flex;justify-content:space-between;align-items:center}
-header{font:bold 1.6rem Georgia,serif;color:#28594c}
-h1{font:normal clamp(2.6rem,7vw,5rem)/1.06 Georgia,serif;letter-spacing:-.035em;margin:9vh 0 1rem}
-p{max-width:33rem;margin:0 0 2rem}
-details{border-top:1px solid #b8c3ba}
-summary{cursor:pointer;padding:1rem 0;font-weight:600}
-summary:hover{color:#844b30}
-span,small{font:normal .9rem system-ui;color:#765136}
+* { box-sizing: border-box }
+.sender-link { float: right; font: 1rem/1.8 system-ui; color: inherit; text-underline-offset: .25rem }
+body { margin: 0; background: #faf6ed; color: #203c37; font: 1.05rem/1.6 system-ui, sans-serif }
+main { max-width: 46rem; margin: auto; padding: clamp(1rem, 5vh, 4rem) 6vw; overflow-wrap: anywhere }
+header { padding-bottom: 1rem; border-bottom: 1px solid #b8c3ba; font: bold 1.6rem Georgia, serif; color: #28594c }
+h1 { font: normal clamp(2.35rem, 6.5vw, 4.25rem)/1.12 Georgia, serif; letter-spacing: -.03em; margin: 9vh 0 1.25rem; text-wrap: balance }
+h1:focus { outline: none }
+p { max-width: 34rem; margin: 0 0 2rem }
+label { display: block; font-weight: 600 }
+input, button { font: inherit; min-height: 3rem; border-radius: .35rem; padding: .7rem 1.25rem }
+input { display: block; width: 100%; margin: .5rem 0 1.25rem; border: 1px solid #62796f; color: inherit; background: #fffdf7; caret-color: #28594c }
+button { border: 0; background: #28594c; color: white; cursor: pointer; font-weight: 600 }
+button:hover { background: #203c37 }
+button:disabled { cursor: wait; opacity: .75 }
+:focus-visible { outline: 3px solid #934f29; outline-offset: 4px }
+::selection { color: #203c37; background: #c7dfd6 }
+ul { padding: 0; list-style: none }
+li { border-block-start: 1px solid #b8c3ba }
+li button { width: 100%; display: flex; gap: 1rem; align-items: center; justify-content: space-between; text-align: left; padding: 1rem 0 }
+li button, .back { background: transparent; color: inherit }
+li button:hover, .back:hover { background: transparent; color: #844b30; text-decoration: underline }
+span, .hint { color: #765136; font: 1rem/1.5 system-ui, sans-serif }
+span { flex: none }
+.back { padding-inline: 0; text-decoration: underline; text-underline-offset: .3rem }
+article { white-space: pre-wrap; margin-bottom: 2.5rem; font: 1.3rem/1.8 Georgia, serif }
+[role=alert] { color: #902f1d; margin-bottom: 1rem }
+[role=status]:not(:empty), [role=alert], .hint { margin-top: 1rem }
+@media (min-width: 48rem) { main { padding-inline: 3rem } }
+.back { display: block }
+@media (max-width: 30rem) { form button { width: 100% } li button { flex-wrap: wrap; gap: .25rem } }
