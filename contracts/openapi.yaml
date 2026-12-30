@@ -277,6 +277,26 @@ paths:
           description: Success
         default:
           $ref: '#/components/responses/OwnerError'
+  /api/v1/letters/{id}/access:
+    put:
+      operationId: setLetterAccess
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: If-Match, required: true, schema: {type: string, pattern: '^"[1-9][0-9]*"$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccessSettings'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessResult'}
+        default:
+          $ref: '#/components/responses/OwnerError'
 components:
   securitySchemes:
     bearer:
@@ -306,6 +326,25 @@ components:
               requestId:
                 type: string
   schemas:
+    AccessSettings:
+      type: object
+      required: [method, question, answers, ignoreCase, ignoreAccents]
+      properties:
+        method: {type: string, enum: [OTP, CODE]}
+        question: {type: string, minLength: 1, maxLength: 300}
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: {type: string, minLength: 1, maxLength: 150}
+        ignoreCase: {type: boolean}
+        ignoreAccents: {type: boolean}
+    AccessResult:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, format: int64}
+        code: {type: string, nullable: true, description: Shown once for CODE only}
     DraftEdit:
       type: object
       minProperties: 1

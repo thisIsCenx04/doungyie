@@ -50,6 +50,84 @@ class OwnerApiTest {
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
 
+    @Autowired dev.doungyie.access.AccessChecks access;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean dev.doungyie.access.OtpMail otpMail;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean java.time.Clock clock;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setClock() {
+        org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.now());
+    }
+
+    private String protectedDraft(String session, String method) {
+        var draft = Map.of("recipientId", recipient(session), "label", "Gửi B", "content", "private fixture");
+        String id = call(session, "POST", "letters", draft, 201, UUID.randomUUID().toString()).get("id").asString();
+        var settings = Map.of("method", method, "question", "Thành phố nào?", "answers", java.util.List.of("Đà Lạt"),
+            "ignoreCase", true, "ignoreAccents", false);
+        String path = "letters/" + id + "/access";
+        call(owner(), "PUT", path, settings, 404, "\"1\"");
+        var result = call(session, "PUT", path, settings, 200, "\"1\"");
+        assertEquals(2, result.get("version").asInt());
+        call(session, "PUT", path, settings, 409, "\"1\"");
+        assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "source"));
+        db.sql("UPDATE letters SET state='RELEASED' WHERE public_id=?").param(id).update();
+        if ("CODE".equals(method)) {
+            String limited = access.start(id, "another");
+            for (int i = 0; i < 5; i++) assertNull(access.verify(limited, "wrong", "another"));
+            assertEquals("RATE_LIMITED", assertThrows(dev.doungyie.shared.ApiProblem.class,
+                () -> access.verify(limited, "wrong", "another")).getMessage());
+            var challenge = access.start(id, "source");
+            assertNull(access.answer(challenge, "đà lạt", "source"));
+            String code = result.get("code").asString();
+            assertEquals("Thành phố nào?", access.verify(challenge, code, "source"));
+            assertNull(access.verify(challenge, code, "source"));
+            assertNull(access.answer(challenge, "DA LAT", "source"));
+            assertNotNull(access.answer(challenge, "đà    lạt", "source"));
+            assertNull(access.answer(challenge, "đà lạt", "source"));
+        }
+        return id;
+    }
+
+    @Test
+    void privateCodeAndQuestionAreSeparateAndCannotBeReplayed() {
+        String id = protectedDraft(owner(), "CODE");
+        assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "new"));
+    }
+
+    @Test
+    void otpExpiresAtFiveMinutesAndResendingReplacesThePreviousChallenge() throws Exception {
+        String id = protectedDraft(owner(), "OTP");
+        var mail = new java.util.concurrent.atomic.AtomicReference<String>();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            mail.set(invocation.getArgument(1));
+            return null;
+        }).when(otpMail).send(org.mockito.Mockito.eq("b@example.test"), org.mockito.Mockito.anyString());
+        var now = clock.instant();
+        String first = access.start(id, "one");
+        String old = mail.get();
+        assertNotNull(old);
+        assertThrows(dev.doungyie.shared.ApiProblem.class, () -> access.start(id, "one"));
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(60));
+        String second = access.start(id, "one");
+        assertNull(access.verify(first, old, "one"));
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var barrier = new java.util.concurrent.CyclicBarrier(2);
+            java.util.concurrent.Callable<String> verify = () -> {
+                barrier.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                return access.verify(second, mail.get(), "one");
+            };
+            var left = pool.submit(verify);
+            var right = pool.submit(verify);
+            assertEquals(java.util.List.of("Thành phố nào?"), java.util.stream.Stream.of(left.get(), right.get())
+                .filter(java.util.Objects::nonNull).toList());
+        }
+        assertNull(access.verify(second, mail.get(), "one"));
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(120));
+        String third = access.start(id, "one");
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(420));
+        assertNull(access.verify(third, mail.get(), "one"));
+    }
+
     @Test
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     void draftsArePrivateAndOnlyOneConcurrentSaveWins(org.springframework.boot.test.system.CapturedOutput output)
