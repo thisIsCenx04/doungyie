@@ -145,6 +145,24 @@ Trong Hồ sơ, nhập lại mật khẩu để tải ZIP hoặc xác nhận xó
 
 Khi xóa, API kiểm tra mật khẩu, khóa tài khoản và thư trong giao dịch, vô hiệu phiên, xóa dữ liệu đang hoạt động, xếp hàng xóa tệp. Worker release-worker cần chạy để hoàn thành dọn Cloudinary. Bản sao của người nhận và bản sao lưu ngoài DB có thể vẫn tồn tại. Không khôi phục trực tiếp backup cũ lên hệ thống đang hoạt động. Trước beta cần quy trình đối chiếu yêu cầu xóa và thu hồi, thời hạn giữ backup và địa chỉ tiếp nhận khiếu nại.
 
+### DY-15 — Chạy thử trên máy cá nhân
+
+Build JAR và web theo AGENTS.md. Từ gốc dự án chạy hai lệnh trong hai terminal riêng. Kiểm tra trước khi bật worker vì Flyway có thể cập nhật schema và SMTP có thể gửi thư thật.
+
+~~~powershell
+java -jar apps/api/target/doungyie-api-0.1.0-SNAPSHOT.jar "--spring.config.import=file:apps/api/.env[.properties]" "--spring.profiles.active=railway,smtp,release-worker" "--server.address=127.0.0.1" "--server.port=8080"
+npm --prefix apps/web run start -- -H 127.0.0.1 -p 3000
+~~~
+
+Trước khi chạy web, tạo apps/web/.env.production.local với hai dòng sau. Đặt DY_WEB_ORIGIN tương ứng trong apps/api/.env. Mở http://127.0.0.1:3000/letters trên cùng máy. Không công khai máy khi đang bỏ quét.
+
+~~~dotenv
+DY_WEB_ORIGIN=http://127.0.0.1:3000
+DY_API_ORIGIN=http://127.0.0.1:8080
+~~~
+
+**Vercel.** Chọn Next.js, Root Directory `apps/web` và nhánh triển khai `dev`. Theo apps/web/.env.example, thay hai origin bằng địa chỉ HTTPS thật của web và API, không có dấu / cuối. Giữ bí mật ở API. Vercel không truy cập được API loopback trên máy cá nhân. Cần một máy chủ Java 21 chạy liên tục, hỗ trợ SMTP và dùng cùng DY_WEB_ORIGIN với web. Giữ một instance API để ghép các phần tệp. Kiểm tra đăng nhập, đọc thư và tải tệp bằng dữ liệu giả sau triển khai.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -411,3 +429,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 31/12/2026 | DY-03/06/07 SMTP | V013, Maven 24/24 MySQL local, typecheck, build, Playwright. SMTP thật nhận một email thử về chính địa chỉ gửi. Đã kiểm tra từ chối thiếu STARTTLS, retry và hủy thông báo bằng dữ liệu giả. | Chưa xác nhận thư vào inbox hoặc chạy worker trên hosting. Tiếp theo xuất và xóa tài khoản. |
 | 31/12/2026 | DY-15 dữ liệu cá nhân | OpenAPI 30 đường dẫn, typecheck, build và Playwright tải ZIP. OwnerApiTest qua 12/12 sau sửa định vị nút nháp. Railway đã validate 13 migration. | Chỉ xóa tài khoản giả trên MySQL local. Chưa thử xóa bản sao trên kho thật. |
 | 31/12/2026 | DY-11 tệp lớn | 26/26 Maven, build, typecheck, Playwright tải và phát WAV 5 MiB qua các phần 3 MiB. OpenAPI đã kiểm tra. | Tối đa 6 lượt đồng thời mỗi API, một lượt mỗi chủ thư, hết hạn 3 phút. Giữ phần mã hóa trong RAM, cần một instance. Chưa chạy trên Vercel. |
+| 31/12/2026 | DY-15 chạy thử | API health ok, web 200, phiên thiếu 401, mã giả 404. Chrome 360/390/768/1440 và CSS zoom 200% không tràn ngang ở hai trang đầu. | Đã chuẩn bị Vercel, chưa deploy. Cần API HTTPS trước khi công khai. |
