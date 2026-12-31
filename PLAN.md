@@ -85,7 +85,7 @@ Nội dung từng phiên bản dùng DY_DATA_KEY với ngữ cảnh chủ, thư 
 
 ### DY-06 · Xác thực người nhận
 
-Sau khi soạn xong, gọi PUT /api/v1/letters/{id}/access với If-Match. Thao tác tăng phiên bản. Nếu sửa nháp tiếp, cần thiết lập lại quyền nhận. CODE trả mã ngẫu nhiên một lần cho chủ thư để trao riêng, tiêu thụ sau khi khách trả lời đúng. OTP dùng hộp thư giả trong bộ nhớ. Câu hỏi được mã hóa, đáp án chuẩn hóa rồi băm từng biến thể bằng Argon2id.
+Sau khi soạn xong, gọi PUT /api/v1/letters/{id}/access với If-Match. Thao tác tăng phiên bản. Nếu sửa nháp tiếp, cần thiết lập lại quyền nhận. CODE trả mã ngẫu nhiên một lần cho chủ thư để trao riêng, tiêu thụ sau khi khách trả lời đúng. OTP mặc định dùng hộp thư giả trong bộ nhớ. Câu hỏi được mã hóa, đáp án chuẩn hóa rồi băm từng biến thể bằng Argon2id.
 
 Thử thách tồn tại 5 phút. Sau 5 lỗi trong 15 phút, giới hạn theo nguồn và thử thách. Chờ 60 giây khi gửi lại OTP. Chỉ dùng một tiến trình phát triển, các nhóm giới hạn nguồn và đích dùng giá trị ngẫu nhiên cục bộ, thay đổi khi khởi động lại. Trước staging cần giới hạn dùng chung giữa các tiến trình và kiểm tra tải.
 
@@ -93,7 +93,7 @@ Thử thách tồn tại 5 phút. Sau 5 lỗi trong 15 phút, giới hạn theo 
 
 POST publish và revoke nhận If-Match theo phiên bản thư và Idempotency-Key dạng UUID riêng cho từng thao tác trên từng thư. Chỉ phát hành khi đã có cấu hình quyền nhận khớp phiên bản. Chọn DIRECT hoặc SCHEDULED cùng PUBLIC hay PRIVATE. Lịch cần mốc UTC trong tương lai chính xác tới microsecond và múi giờ IANA. Bản đã hẹn không cho sửa. Thu hồi để dừng và tạo nháp khác nếu muốn thay người nhận.
 
-Chạy với profile mysql,release-worker để kiểm tra lịch mỗi 10 giây. Nếu chỉ bật mysql, lịch chờ worker. Sự kiện gửi nằm trong notification_outbox cùng giao dịch, không có nội dung hay địa chỉ. Chưa nối nhà cung cấp. Khi thu hồi, sự kiện đang chờ bị hủy.
+Chạy với profile mysql,release-worker để kiểm tra lịch mỗi 10 giây. Nếu chỉ bật mysql, lịch chờ worker. Sự kiện gửi nằm trong notification_outbox cùng giao dịch, không có nội dung hay địa chỉ. Profile smtp xử lý thông báo mới khi bật gửi email. Khi thu hồi, sự kiện đang chờ bị hủy.
 
 ### DY-09 · Web khách
 
@@ -132,6 +132,12 @@ GET /api/v1/support/reports trả tối đa 100 báo cáo cũ nhất đang chờ
 Dùng MySQL thử nghiệm riêng tại 127.0.0.1, Java 21, Maven và mysql, mysqldump trong PATH. Đặt DY_RESTORE_PORT, DY_TEST_USER và DY_TEST_PASSWORD cho tài khoản thử nghiệm có quyền tạo và xóa schema trên máy thử. Chạy `mvn -B -f apps/api/pom.xml test "-Drestore.it=true" "-Dtest=RestoreDrillTest"`. CI dùng dịch vụ MySQL 8.4 dùng một lần.
 
 Test tự tạo hai schema tên ngẫu nhiên, chạy Flyway, tạo ba thư giả bằng khóa ngẫu nhiên, sao lưu rồi nhập lại vào schema mới, kiểm tra quyền đọc và nhật ký. Ảnh giả mã hóa nằm trong bản sao riêng. Test đọc lại ảnh, chặn sai khóa, tệp hỏng và phiên của thư bị thu hồi hoặc tạm dừng. Chỉ hai schema do bài test vừa tạo được xóa trong finally. Không bật worker, không kết nối email, Cloudinary hay Railway. Bài này chưa kiểm tra khôi phục kho tệp trên đám mây, khôi phục khóa từ kho bí mật, sự kiện thu hồi sau thời điểm sao lưu hoặc chuyển lưu lượng staging.
+
+### DY-03, DY-06, DY-07 — Gửi email qua SMTP
+
+Mặc định dùng hộp thư giả. Để bật gửi thật, nạp biến SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_SECURITY (starttls với cổng 587 hoặc ssl với 465), DY_MAIL_FROM và DY_WEB_ORIGIN (gốc HTTPS không có dấu / cuối). Dùng profile railway,smtp,release-worker trên API có xử lý lịch. Chỉ thử với địa chỉ được phép. Không đưa thông tin SMTP sang Next.js. Không dùng địa chỉ localhost cho liên kết gửi người khác.
+
+V013 thêm proof_delivery cho mã xác minh, đặt lại mật khẩu và OTP đã mã hóa. Hàng đợi chỉ gửi sau khi giao dịch tạo mã hoàn tất. Hết hạn, dùng mã hoặc thay mã sẽ vô hiệu tác vụ cũ. Thông báo phát hành mới chỉ được lên lịch gửi khi profile smtp hoạt động. Các sự kiện cũ có next_attempt rỗng không tự gửi. Worker kiểm tra trạng thái thư trước khi gửi, tối đa 5 lần với thông báo và 4 lần với mã. Không gửi lại tự động khi chưa rõ SMTP đã nhận chưa. Kiểm tra SENDING bị gián đoạn, UNKNOWN và FAILED với nhà cung cấp trước khi xử lý thủ công. Không đảm bảo nhà cung cấp chuyển đến hộp thư. Không ghi mã, nội dung thư hoặc địa chỉ vào log.
 
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
@@ -396,3 +402,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 31/12/2026 | DY-11 tạm bỏ quét khi phát triển cục bộ | Maven 21/21 có Playwright và phục hồi. Nạp .env, xác nhận API giới hạn ở 127.0.0.1, xử lý PNG không có clamd, /health 200. Railway áp dụng riêng V012 và validate 12/12, vẫn 21 bảng. | Chỉ dùng tệp giả tin cậy. Bật lại quét trước khi chia sẻ ứng dụng. Chưa triển khai ứng dụng hoặc tiếp tục Android. |
 | 31/12/2026 | DY-10 web người gửi | Typecheck, build, Playwright và OwnerApiTest 9/9 qua. Thử thêm, sửa, xóa liên hệ, chọn OTP và xác nhận xóa nháp. | OTP cần dịch vụ gửi email. Tiếp theo giao diện hỗ trợ. |
 | 31/12/2026 | DY-14 giao diện hỗ trợ | Typecheck, build, Playwright và OwnerApiTest 9/9. Tài khoản hỗ trợ đăng nhập ở /letters, chỉ thấy báo cáo và xác nhận tạm dừng, không thấy nội dung hoặc địa chỉ. | Chưa cấp quyền thật. Tiếp theo dịch vụ email. |
+| 31/12/2026 | DY-03/06/07 SMTP | V013, Maven 24/24 MySQL local, typecheck, build, Playwright. SMTP thật nhận một email thử về chính địa chỉ gửi. Đã kiểm tra từ chối thiếu STARTTLS, retry và hủy thông báo bằng dữ liệu giả. | Chưa xác nhận thư vào inbox hoặc chạy worker trên hosting. Tiếp theo xuất và xóa tài khoản. |

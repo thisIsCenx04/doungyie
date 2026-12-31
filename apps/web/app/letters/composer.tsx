@@ -144,7 +144,7 @@ export function Composer({draft,contacts,add,run,done,discarded}:Props) {
       <p>{plan.visibility==='PRIVATE' ? 'Chỉ tìm được qua liên kết riêng.' : 'Khách tra cứu có thể thấy nhãn khi hồ sơ được bật.'}</p>
       {plan.releaseAt ? <p>Có thể mở từ <strong>{localTime(plan.releaseAt)}</strong> · <span>{plan.timezone}</span></p>
         : <p>Người nhận có thể xác thực ngay sau khi bạn xác nhận.</p>}
-      <p>Sau khi xác nhận, bạn chỉ có thể thu hồi thư. Hệ thống chưa gửi email thật.</p>
+      <p>Sau khi xác nhận, bạn chỉ có thể thu hồi thư. Kiểm tra kỹ địa chỉ và sự đồng ý của người nhận trước khi gửi.</p>
       <button onClick={()=>run(async()=>{
         const result = await api<{state:string}>('publish',{key:publishKey,id:saved.id,version:saved.version,data:plan});
         setCode('');

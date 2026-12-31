@@ -305,7 +305,12 @@ class OwnerApiTest {
     }
 
     private String protectedDraft(String session, String method) {
-        var draft = Map.of("recipientId", recipient(session), "label", "Gửi B", "content", "private fixture");
+        return protectedDraft(session,method,"b@example.test");
+    }
+
+    private String protectedDraft(String session, String method, String email) {
+        long recipientId=call(session,"POST","recipients",Map.of("alias","B","email",email),201).get("id").asLong();
+        var draft = Map.of("recipientId", recipientId, "label", "Gửi B", "content", "private fixture");
         String id = call(session, "POST", "letters", draft, 201, UUID.randomUUID().toString()).get("id").asString();
         var settings = Map.of("method", method, "question", "Thành phố nào?", "answers", java.util.List.of("Đà Lạt"),
             "ignoreCase", true, "ignoreAccents", false);
@@ -352,7 +357,7 @@ class OwnerApiTest {
         org.mockito.Mockito.doAnswer(invocation -> {
             mail.set(invocation.getArgument(1));
             return null;
-        }).when(otpMail).send(org.mockito.Mockito.eq("b@example.test"), org.mockito.Mockito.anyString());
+        }).when(otpMail).send(org.mockito.Mockito.eq("b@example.test"), org.mockito.Mockito.anyString(),org.mockito.Mockito.any());
         var now = clock.instant();
         String first = access.start(id, "one");
         String old = mail.get();
@@ -428,6 +433,79 @@ class OwnerApiTest {
         call(a, "DELETE", "recipients/" + id, null, 204);
         assertFalse(output.getAll().contains("Chào mùa hè"));
         assertFalse(output.getAll().contains("b@example.test"));
+    }
+
+    @Autowired dev.doungyie.shared.PrivateData crypto;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test
+    void mailRetriesOnlyKnownFailuresAndNeverSendsRevokedNotices() {
+        var client=org.mockito.Mockito.mock(dev.doungyie.mail.MailClient.class);
+        var delivery=new dev.doungyie.mail.MailDelivery(db,crypto,client,tx,clock,"https://example.test");
+        var queue=new dev.doungyie.mail.ProofQueue(db,crypto);
+        String sender=owner();
+        String address="delivery@example.test";
+        String ref=protectedDraft(sender,"OTP",address);
+        String challenge=access.start(ref,"proof-source");
+        queue.send(address,"123456",UUID.fromString(challenge));
+        var now=clock.instant();
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(5));
+        org.mockito.Mockito.when(client.send(org.mockito.Mockito.anyString(),org.mockito.Mockito.eq(address),
+            org.mockito.Mockito.anyString(),org.mockito.Mockito.anyString())).thenReturn(
+            dev.doungyie.mail.MailClient.Result.SENT,dev.doungyie.mail.MailClient.Result.RETRY,
+            dev.doungyie.mail.MailClient.Result.SENT);
+        delivery.deliverProof();
+        org.mockito.Mockito.verify(client).send(org.mockito.Mockito.eq("proof-"+challenge),org.mockito.Mockito.eq(address),
+            org.mockito.Mockito.anyString(),org.mockito.Mockito.contains("123456"));
+        db.sql("""
+            UPDATE notification_outbox n JOIN letters l ON n.letter_id=l.id SET n.next_attempt=UTC_TIMESTAMP(6)
+            WHERE l.public_id=?
+            """).param(ref).update();
+        delivery.deliverNotice();
+        delivery.deliverNotice();
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(45));
+        delivery.deliverNotice();
+        delivery.deliverNotice();
+        org.mockito.Mockito.verify(client,org.mockito.Mockito.times(2)).send(org.mockito.Mockito.eq("letter-"+ref),
+            org.mockito.Mockito.eq(address),org.mockito.Mockito.anyString(),org.mockito.Mockito.contains("/#letter="+ref));
+        assertEquals("SENT",db.sql("""
+            SELECT n.status FROM notification_outbox n JOIN letters l ON n.letter_id=l.id WHERE l.public_id=?
+            """).param(ref).query(String.class).single());
+        String other=owner(), cancelled=protectedDraft(other,"OTP");
+        db.sql("""
+            UPDATE notification_outbox n JOIN letters l ON n.letter_id=l.id SET n.next_attempt=UTC_TIMESTAMP(6)
+            WHERE l.public_id=?
+            """).param(cancelled).update();
+        call(other,"POST","letters/"+cancelled+"/revoke",null,200,UUID.randomUUID().toString());
+        delivery.deliverNotice();
+        org.mockito.Mockito.verifyNoMoreInteractions(client);
+    }
+
+    @Test
+    void accountProofsAreEncryptedAndResetInvalidatesOldMessages() {
+        var client=org.mockito.Mockito.mock(dev.doungyie.mail.MailClient.class);
+        var delivery=new dev.doungyie.mail.MailDelivery(db,crypto,client,tx,clock,"https://example.test");
+        var queue=new dev.doungyie.mail.ProofQueue(db,crypto);
+        String session=owner();
+        String email="auth-delivery@example.test";
+        long user=db.sql("SELECT user_id FROM account_tokens WHERE token_hash=UNHEX(SHA2(?,256))")
+            .param(session).query(Long.class).single();
+        db.sql("INSERT INTO account_credentials(user_id,email) VALUES(?,?)").params(user,email).update();
+        var after=clock.instant().plusSeconds(15);
+        org.mockito.Mockito.when(clock.instant()).thenReturn(after);
+        for (String purpose : java.util.List.of("VERIFY","RESET")) {
+            String token=UUID.randomUUID().toString();
+            db.sql("INSERT INTO account_tokens VALUES(UNHEX(SHA2(?,256)),?,?,UTC_TIMESTAMP()+INTERVAL 15 MINUTE)")
+                .params(token,user,purpose).update();
+            queue.send(email,purpose,token);
+            assertEquals(0,db.sql("SELECT LOCATE(CAST(? AS BINARY),payload) FROM proof_delivery WHERE token_hash=UNHEX(SHA2(?,256))")
+                .params(token,token).query(Integer.class).single());
+            if ("RESET".equals(purpose)) db.sql("DELETE FROM account_tokens WHERE user_id=?").param(user).update();
+            delivery.deliverProof();
+            if ("VERIFY".equals(purpose)) org.mockito.Mockito.verify(client).send(org.mockito.Mockito.anyString(),
+                org.mockito.Mockito.eq(email),org.mockito.Mockito.contains("Xác minh"),org.mockito.Mockito.contains(token));
+        }
+        org.mockito.Mockito.verifyNoMoreInteractions(client);
     }
 
     private String operator() {

@@ -21,8 +21,11 @@ public class ReleaseService {
     private final Clock clock;
 
     private final LetterActivity activity;
+    private final boolean notifyByEmail;
 
-    public ReleaseService(JdbcClient db, Clock clock, LetterActivity activity) {
+    public ReleaseService(JdbcClient db, Clock clock, LetterActivity activity,
+                          org.springframework.core.env.Environment environment) {
+        this.notifyByEmail = environment.matchesProfiles("smtp");
         this.activity = activity;
         this.db = db;
         this.clock = clock;
@@ -71,9 +74,9 @@ public class ReleaseService {
         if (db.sql("UPDATE letters SET state='RELEASED',updated_at=? WHERE id=? AND version=? AND state='ARMED'")
             .params(now(), id, version).update() != 1) throw ApiProblem.conflict();
         db.sql("""
-            INSERT INTO notification_outbox(letter_id,version,event_type,channel,created_at)
-            VALUES(?,?,'RELEASED','EMAIL',?)
-            """).params(id, version, now()).update();
+            INSERT INTO notification_outbox(letter_id,version,event_type,channel,created_at,next_attempt)
+            VALUES(?,?,'RELEASED','EMAIL',?,?)
+            """).params(id, version, now(), notifyByEmail ? now() : null).update();
         activity.record(id, "RELEASED");
     }
 
@@ -106,7 +109,7 @@ public class ReleaseService {
     }
 
     public void stopDelivery(long letter) {
-        db.sql("UPDATE notification_outbox SET status='CANCELLED' WHERE letter_id=? AND status='PENDING'")
+        db.sql("UPDATE notification_outbox SET status='CANCELLED' WHERE letter_id=? AND status IN ('PENDING','SENDING')")
             .param(letter).update();
         db.sql("UPDATE access_challenges SET consumed=TRUE,verifier=NULL WHERE letter_id=?").param(letter).update();
         db.sql("UPDATE access_sessions SET revoked_at=? WHERE letter_id=? AND revoked_at IS NULL")

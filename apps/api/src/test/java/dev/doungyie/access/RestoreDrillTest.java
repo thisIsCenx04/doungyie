@@ -115,7 +115,7 @@ class RestoreDrillTest {
                 Flyway.configure().dataSource(to).load().validate();
                 var copy = JdbcClient.create(to);
                 var restoredKey = new PrivateData(savedKey);
-                var checks = new AccessChecks(copy,clock,restoredKey,(email,otp)->fail("Unexpected email"));
+                var checks = new AccessChecks(copy,clock,restoredKey,(email,otp,id)->fail("Unexpected email"));
                 var service = new GuestService(copy,checks,clock,restoredKey,new LetterActivity(copy,clock));
                 var tx = new TransactionTemplate(new DataSourceTransactionManager(to));
                 assertEquals("Thư thử nghiệm 1",tx.execute(s -> service.read("a".repeat(43)).content()));

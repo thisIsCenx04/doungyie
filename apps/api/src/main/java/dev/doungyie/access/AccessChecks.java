@@ -70,7 +70,7 @@ public class AccessChecks {
             VALUES(?,?,?,?,?,?,UNHEX(SHA2(?,256)),UNHEX(SHA2(?,256)))
             """).params(id, policy.letter(), policy.version(), otp ? Answers.hash(pin) : null,
                 time, time.plusMinutes(5), otp ? destination : null, salt + source).update();
-        if (otp) mail.send(policy.address(), pin);
+        if (otp) mail.send(policy.address(), pin, UUID.fromString(id));
         return id;
     }
 
