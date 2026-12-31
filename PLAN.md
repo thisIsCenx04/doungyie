@@ -432,3 +432,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 31/12/2026 | DY-15 chạy thử | API health ok, web 200, phiên thiếu 401, mã giả 404. Chrome 360/390/768/1440 và CSS zoom 200% không tràn ngang ở hai trang đầu. | Đã chuẩn bị Vercel, chưa deploy. Cần API HTTPS trước khi công khai. |
 | 31/12/2026 | DY-20 R2 | 27/27 test, MySQL và Playwright, đóng gói riêng thành công. Profile r2 dùng cho tệp mới, khóa cũ tiếp tục dùng Cloudinary. | Chưa có khóa R2 để thử thật. Không chuyển dữ liệu cũ. |
 | 31/12/2026 | DY-21 Gmail API | Test Gmail mô phỏng thành công, giới hạn tốc độ, lỗi máy chủ và mất kết nối. | Chọn gmail hoặc smtp. Chưa có OAuth để gửi qua Gmail API thật. |
+| 31/12/2026 | DY-22 Cron | Maven 29/29 gồm MySQL, phục hồi, E2E và HTTP Cron. Node 2/2, Wrangler dry-run, YAML hợp lệ. | Chưa cài secret và lịch thật. |

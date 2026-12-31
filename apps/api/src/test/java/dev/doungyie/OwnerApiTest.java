@@ -23,10 +23,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIfSystemProperty(named = "mysql.it", matches = "true")
-@ActiveProfiles("mysql")
+@ActiveProfiles({"mysql","cron"})
 class OwnerApiTest {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry properties) {
+        properties.add("DY_CRON_SECRET", () -> "a".repeat(64));
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
         String encoded = Base64.getEncoder().encodeToString(key);
@@ -47,6 +48,16 @@ class OwnerApiTest {
     }
 
     @LocalServerPort int port;
+
+    @Test void cronRequiresDedicatedSecret() {
+        for (String key : new String[]{"", "b".repeat(64), "a".repeat(64), "a".repeat(64)}) {
+            var request = RestClient.create().post().uri("http://127.0.0.1:"+port+"/internal/release-due");
+            if (!key.isEmpty()) request.header("X-DY-Cron",key);
+            int status = request.exchange((req,res) -> res.getStatusCode().value());
+            assertEquals(key.startsWith("a") ? 204 : 403,status);
+        }
+    }
+
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
     @org.springframework.test.context.bean.override.mockito.MockitoBean dev.doungyie.letters.MediaStore store;
