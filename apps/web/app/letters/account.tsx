@@ -28,7 +28,7 @@ export function Account({run, signedIn, clear}:{
         if (step === 'login') await signedIn();
         else if (proof) show('login','Mật khẩu đã được thiết lập. Bạn có thể đăng nhập.');
         else show(step === 'register' ? 'verify' : 'reset',
-          'Nếu địa chỉ hợp lệ, hãy nhập mã nhận được trong vòng 15 phút. Bản thử chỉ dùng hộp thư giả.');
+          'Nếu địa chỉ hợp lệ, hãy nhập mã nhận được trong vòng 15 phút. Nếu chưa nhận được, hãy kiểm tra thư rác.');
       });
     }}>
       {proof ? <label>Mã xác nhận<input name="token" autoComplete="one-time-code" required minLength={43} maxLength={43}/></label>

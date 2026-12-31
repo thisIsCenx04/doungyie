@@ -3,13 +3,13 @@ package dev.doungyie.identity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-interface IdentityMail {
+public interface IdentityMail {
     void send(String email, String purpose, String token);
 }
 
 // Local development only. No outbound transport or HTTP access to the inbox.
 @Component
-@Profile("mysql")
+@Profile("mysql & !smtp")
 class LocalInbox implements IdentityMail {
     private final java.util.Map<String, String> messages = new java.util.LinkedHashMap<>();
 
