@@ -16,6 +16,8 @@ jobs:
           java-version: '21'
           cache: maven
       - run: mvn -B -f apps/api/pom.xml clean verify -Dmysql.it=true
+      - name: Build Render image
+        run: docker build --tag doungyie-api:ci apps/api
   restore:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
