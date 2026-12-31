@@ -10,13 +10,14 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 public interface MediaStore {
+    default boolean usesR2() { return false; }
     void put(String key, byte[] data);
     byte[] get(String key);
     void delete(String key);
 }
 
 @Component
-@Profile("mysql")
+@Profile("mysql & !r2")
 class CloudinaryStore implements MediaStore {
     private final Cloudinary client;
 
@@ -27,7 +28,7 @@ class CloudinaryStore implements MediaStore {
     private ApiProblem unavailable() { return new ApiProblem(503, "MEDIA_UNAVAILABLE"); }
 
     public void put(String key, byte[] data) {
-        if (client == null) throw unavailable();
+        if (client == null || key.startsWith("r2/")) throw unavailable();
         try {
             var result = client.uploader().upload(data, Map.of("public_id", key, "resource_type", "raw",
                 "type", "authenticated", "overwrite", false, "timeout", 30000));
@@ -39,7 +40,7 @@ class CloudinaryStore implements MediaStore {
     }
 
     public byte[] get(String key) {
-        if (client == null) throw unavailable();
+        if (client == null || key.startsWith("r2/")) throw unavailable();
         try {
             String url = client.url().secure(true).resourceType("raw").type("authenticated").signed(true).generate(key);
             var connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
@@ -63,7 +64,7 @@ class CloudinaryStore implements MediaStore {
     }
 
     public void delete(String key) {
-        if (client == null) throw unavailable();
+        if (client == null || key.startsWith("r2/")) throw unavailable();
         try {
             var result = client.uploader().destroy(key, Map.of("resource_type", "raw",
                 "type", "authenticated", "invalidate", true, "timeout", 15000));
