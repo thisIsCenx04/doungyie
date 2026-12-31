@@ -25,7 +25,7 @@ public class ReleaseService {
 
     public ReleaseService(JdbcClient db, Clock clock, LetterActivity activity,
                           org.springframework.core.env.Environment environment) {
-        this.notifyByEmail = environment.matchesProfiles("smtp");
+        this.notifyByEmail = environment.matchesProfiles("smtp","gmail");
         this.activity = activity;
         this.db = db;
         this.clock = clock;

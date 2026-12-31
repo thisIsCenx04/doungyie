@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("mysql & smtp")
+@Profile("mysql & (smtp | gmail)")
 public class ProofQueue implements IdentityMail, OtpMail {
     private final JdbcClient db;
     private final PrivateData data;
