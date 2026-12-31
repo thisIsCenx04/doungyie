@@ -43,7 +43,7 @@ public class Attachments {
             """).params(letter,version).query((r,i) -> new Info(r.getString(1),r.getString(2),r.getInt(3))).list();
     }
 
-    private long check(long owner, UUID ref, long version, String type, boolean lock) {
+    long check(long owner, UUID ref, long version, String type, boolean lock) {
         long letter = db.sql("SELECT id FROM letters WHERE public_id=? AND owner_id=?" + (lock ? " FOR UPDATE" : ""))
             .params(ref.toString(),owner).query(Long.class).optional().orElseThrow(ApiProblem::missing);
         if (db.sql("SELECT id FROM letters WHERE id=? AND version=? AND state='DRAFT'")

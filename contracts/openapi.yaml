@@ -95,10 +95,14 @@ paths:
   /api/v1/letters/{id}/attachments:
     post:
       operationId: attachFile
+      description: Send the complete file or ordered 3 MiB parts with the same upload UUID, total byte count and zero-based index. Parts expire after three minutes.
       security: [{bearer: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
         - {in: header, name: If-Match, required: true, schema: {type: string}}
+        - {in: header, name: X-Upload-Id, schema: {type: string, format: uuid}}
+        - {in: header, name: X-Upload-Index, schema: {type: integer, minimum: 0, maximum: 3}}
+        - {in: header, name: X-Upload-Total, schema: {type: integer, maximum: 10485760}}
       requestBody:
         required: true
         description: Raw file bytes. Maximum five JPEG or PNG images up to 5 MiB each and one MP3 or PCM WAV up to 10 MiB.
@@ -112,6 +116,7 @@ paths:
           audio/wav:
             schema: {type: string, format: binary}
       responses:
+        '202': {description: Waiting for additional parts}
         '200':
           description: Saved draft with a new version
           content:
