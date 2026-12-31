@@ -52,7 +52,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: node --test tests/integration/app-id.test.mjs
+      - run: node --test tests/integration/app-id.test.mjs infra/cron/index.test.mjs
       - run: npm --prefix apps/web ci
       - run: npm --prefix apps/web run typecheck
       - run: npm --prefix apps/web run build

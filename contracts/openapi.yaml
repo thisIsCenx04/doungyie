@@ -9,6 +9,14 @@ info:
     Resetting a password revokes every session. Logout revokes the current session.
   version: 0.1.0
 paths:
+  /internal/release-due:
+    post:
+      operationId: releaseDueLetters
+      description: Internal cron only. Processes up to 50 eligible letters using the server clock.
+      security: [{cronKey: []}]
+      responses:
+        '204': {description: Check complete}
+        '403': {description: Invalid or missing cron key}
   /api/v1/me/export:
     post:
       operationId: exportAccount
@@ -619,6 +627,10 @@ paths:
           $ref: '#/components/responses/OwnerError'
 components:
   securitySchemes:
+    cronKey:
+      type: apiKey
+      in: header
+      name: X-DY-Cron
     reading:
       type: apiKey
       in: header

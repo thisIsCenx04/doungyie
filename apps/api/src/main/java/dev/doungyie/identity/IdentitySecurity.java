@@ -40,6 +40,7 @@ class IdentitySecurity {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
                 .requestMatchers("/api/v1/support/**").hasAuthority("SUPPORT")
+                .requestMatchers(HttpMethod.POST, "/internal/release-due").permitAll()
                 .requestMatchers(HttpMethod.GET, "/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/lookup", "/api/v1/challenges",
                     "/api/v1/challenges/*/verify", "/api/v1/challenges/*/answer", "/api/v1/reading-session/reports").permitAll()
