@@ -26,6 +26,7 @@ export function message(status:unknown) {
   if (!navigator.onLine) return 'Bạn đang ngoại tuyến. Hãy kết nối lại rồi thử tiếp.';
   if (status === 400) return 'Hãy kiểm tra lại thông tin đã nhập và thời gian gửi.';
   if (status === 401) return 'Phiên đã hết hạn hoặc thông tin đăng nhập chưa đúng. Hãy đăng nhập lại.';
+  if (status === 403) return 'Không thể xác nhận yêu cầu. Hãy kiểm tra mật khẩu và quyền truy cập.';
   if (status === 404) return 'Không thể mở mục này. Hãy tải lại danh sách.';
   if (status === 'linked') return 'Liên hệ đang gắn với thư. Bạn chỉ có thể đổi tên gợi nhớ.';
   if (status === 409) return 'Thư đã thay đổi. Hãy giữ lại phần bạn vừa viết rồi mở lại bản mới nhất trước khi sửa.';

@@ -1,5 +1,6 @@
 'use client';
 
+import { Privacy } from './privacy';
 import { Support, type Report } from './support';
 import { Media } from '../media';
 import { useEffect, useRef, useState } from 'react';
@@ -230,6 +231,7 @@ export default function Sender() {
         </form>
         {profile.publicCode && profile.lookupOptIn && <label>Liên kết hồ sơ<input readOnly onFocus={e=>e.target.select()}
           value={location.origin + '/#profile=' + profile.publicCode}/></label>}
+        <Privacy run={run} deleted={()=>{clear(); setNotice('Đã xóa tài khoản.');}}/>
       </>}
     </fieldset>
     <div role="status">{busy || view==='checking' ? 'Đang xử lý…' : notice}</div>
