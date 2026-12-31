@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Profile("mysql & smtp")
-public class MailClient {
+public class MailClient implements DeliveryClient {
     public enum Result { SENT, RETRY, FAILED, UNKNOWN }
     private final Session session;
     private final String host, user, password;

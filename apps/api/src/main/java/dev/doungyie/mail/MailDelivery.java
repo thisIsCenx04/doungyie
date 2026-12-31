@@ -11,17 +11,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-@Profile("mysql & smtp")
+@Profile("mysql & (smtp | gmail)")
 @EnableScheduling
 public class MailDelivery {
     private final JdbcClient db;
     private final PrivateData crypto;
-    private final MailClient client;
+    private final DeliveryClient client;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final String web;
 
-    public MailDelivery(JdbcClient db, PrivateData crypto, MailClient client, TransactionTemplate tx, Clock clock,
+    public MailDelivery(JdbcClient db, PrivateData crypto, DeliveryClient client, TransactionTemplate tx, Clock clock,
                         @Value("${DY_WEB_ORIGIN}") String web) {
         this.db=db;
         this.crypto=crypto;

@@ -9,7 +9,7 @@ public interface IdentityMail {
 
 // Local development only. No outbound transport or HTTP access to the inbox.
 @Component
-@Profile("mysql & !smtp")
+@Profile("mysql & !smtp & !gmail")
 class LocalInbox implements IdentityMail {
     private final java.util.Map<String, String> messages = new java.util.LinkedHashMap<>();
 

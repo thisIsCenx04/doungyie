@@ -8,7 +8,7 @@ public interface OtpMail {
 }
 
 @Component
-@Profile("mysql & !smtp")
+@Profile("mysql & !smtp & !gmail")
 class LocalOtpInbox implements OtpMail {
     private final java.util.LinkedHashMap<String, String> messages = new java.util.LinkedHashMap<>();
 
