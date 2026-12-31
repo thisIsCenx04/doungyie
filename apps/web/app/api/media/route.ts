@@ -39,12 +39,17 @@ export async function POST(req:NextRequest) {
       body = await req.arrayBuffer();
       if (body.byteLength !== size) return fail(400);
       headers.set('Content-Type',type);
+      for (const name of ['X-Upload-Id','X-Upload-Index','X-Upload-Total']) {
+        const value=req.headers.get(name);
+        if (value!==null) headers.set(name,value);
+      }
     }
     const result = await fetch(api + '/api/v1/' + path,{
       method: upload ? 'POST' : remove ? 'DELETE' : 'GET', headers, body,
       redirect:'error', cache:'no-store', signal:AbortSignal.timeout(60000)
     });
     if (!result.ok) return fail(result.status);
+    if (result.status===202 && upload) return NextResponse.json({}, {status:202,headers:privateHeaders});
     if (upload || remove) return NextResponse.json(await result.json(),{headers:privateHeaders});
     const mime = result.headers.get('content-type') ?? '';
     if (!formats.includes(mime)) return fail(502);

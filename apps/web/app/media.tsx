@@ -68,12 +68,26 @@ export function Media({items,letter,editor}:{items?:Attachment[];letter?:string;
       const type = file?.type === 'audio/x-wav' ? 'audio/wav' : file?.type ?? '';
       if (file && !extensions[type]) throw 415;
       if (file && file.size > (type.startsWith('image/') ? 5 : 10)*1024*1024) throw 413;
-      const res = await fetch('/api/media',{method:'POST',cache:'no-store',body:file,headers:{
-        'X-Media-Action':file?'add':'remove','Content-Type':type,'X-Letter':draft.id,
-        'X-File':id ?? '', 'X-Version':String(draft.version)
-      }});
-      if (!res.ok) throw res.status;
-      change(await res.json());
+      const part=3*1024*1024;
+      const count=file?Math.ceil(file.size/part):1;
+      if (!count) throw 400;
+      const upload=crypto.randomUUID();
+      for (let index=0;index<count;index++) {
+        const headers=new Headers({
+          'X-Media-Action':file?'add':'remove','Content-Type':type,'X-Letter':draft.id,
+          'X-File':id ?? '', 'X-Version':String(draft.version)
+        });
+        if (file && count>1) {
+          headers.set('X-Upload-Id',upload);
+          headers.set('X-Upload-Index',String(index));
+          headers.set('X-Upload-Total',String(file.size));
+        }
+        const body=file?.slice(index*part,(index+1)*part,type);
+        const res=await fetch('/api/media',{method:'POST',cache:'no-store',body,headers});
+        if (!res.ok) throw res.status;
+        if (index===count-1 && res.status===200) change(await res.json());
+        else if (index===count-1 || res.status!==202) throw 503;
+      }
     });
   }
   return <section className="media" aria-label="Tệp đính kèm">
