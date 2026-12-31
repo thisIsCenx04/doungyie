@@ -6,6 +6,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const routes = {
   login:['POST','auth/login'], register:['POST','auth/register'], verify:['POST','auth/verify'],
   forgot:['POST','auth/forgot-password'], reset:['POST','auth/reset-password'], logout:['POST','auth/logout'],
+  exportData:['POST','me/export'], erase:['POST','me/delete'],
   profile:['GET','me/profile'], settings:['PATCH','me/profile'], activity:['GET','me/activity'],
   recipients:['GET','recipients?limit=100'], contact:['POST','recipients'],
   letters:['GET','letters?limit=100'], create:['POST','letters'], read:['GET','letters/:id'],
@@ -54,10 +55,14 @@ export async function POST(req: NextRequest) {
   try {
     const api = process.env.DY_API_ORIGIN ?? 'http://127.0.0.1:8080';
     const upstream = await fetch(api + '/api/v1/' + path, {
-      method, headers, redirect:'error', cache:'no-store', signal:AbortSignal.timeout(15000),
+      method, headers, redirect:'error', cache:'no-store', signal:AbortSignal.timeout(action==='exportData'?180000:15000),
       body: method === 'GET' ? undefined : JSON.stringify(data)
     });
     if (!upstream.ok) result = reply(upstream.status);
+    else if (action==='exportData') return new NextResponse(upstream.body,{headers:{
+      'Content-Type':'application/zip','Content-Disposition':'attachment; filename=doungyie.zip',
+      'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'
+    }});
     else if (action === 'login') {
       const {accessToken} = await upstream.json();
       if (typeof accessToken !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(accessToken)) return reply(502);
@@ -67,6 +72,6 @@ export async function POST(req: NextRequest) {
   } catch {
     result = reply(503);
   }
-  if (action === 'logout' || result.status === 401) result.cookies.set(cookie,'',{...options,maxAge:0});
+  if (action === 'logout' || (action==='erase' && result.ok) || result.status === 401) result.cookies.set(cookie,'',{...options,maxAge:0});
   return result;
 }

@@ -49,7 +49,7 @@ class IdentityThrottle {
             }
         };
         var registration = new FilterRegistrationBean<OncePerRequestFilter>(filter);
-        registration.addUrlPatterns("/api/v1/auth/*", "/api/v1/lookup", "/api/v1/challenges/*");
+        registration.addUrlPatterns("/api/v1/auth/*", "/api/v1/me/delete", "/api/v1/me/export", "/api/v1/lookup", "/api/v1/challenges/*");
         return registration;
     }
 }

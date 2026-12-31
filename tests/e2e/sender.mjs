@@ -85,7 +85,7 @@ export async function senderFlow(browser, origin, password) {
   await press('Dùng OTP');
   await visible('Xác thực qua email');
   await press('Thư của tôi');
-  await page.getByText('Nháp thử',{exact:true}).click();
+  await page.getByRole('button',{name:/Nháp thử/}).click();
   await press('Xóa nháp');
   await press('Xác nhận xóa nháp');
   await visible('Đã xóa nháp.');
@@ -93,6 +93,12 @@ export async function senderFlow(browser, origin, password) {
   await visible('Đã hẹn giờ');
   await visible('Đã thu hồi');
   assert.equal(await page.getByText(/friend@example|Kỷ niệm riêng/).count(), 0);
+  await press('Hồ sơ');
+  await page.getByText('Tải bản sao dữ liệu').click();
+  await fill('Mật khẩu để tải dữ liệu',password);
+  const downloaded=page.waitForEvent('download');
+  await press('Tải tệp ZIP');
+  assert.equal((await downloaded).suggestedFilename(),'doungyie.zip');
   await press('Đăng xuất');
   await page.getByLabel('Mật khẩu', {exact:true}).waitFor();
   assert.ok(!(await page.context().cookies()).some(c => c.name === '__Host-dy-owner'));

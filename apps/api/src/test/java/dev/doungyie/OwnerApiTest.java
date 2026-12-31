@@ -508,6 +508,51 @@ class OwnerApiTest {
         org.mockito.Mockito.verifyNoMoreInteractions(client);
     }
 
+    @Test
+    void dataExportAndErasureRequireCurrentPasswordAndExcludeOtherAccounts() throws Exception {
+        String session=owner(), other=owner();
+        String secret=UUID.randomUUID().toString();
+        db.sql("""
+            INSERT INTO account_credentials(user_id,email,password_hash)
+            SELECT user_id,?,? FROM account_tokens WHERE token_hash=UNHEX(SHA2(?,256))
+            """).params("erase@example.test",passwords.encode(secret),session).update();
+        String ref=protectedDraft(session,"OTP","erase-recipient@example.test");
+        String foreign=protectedDraft(other,"OTP","foreign@example.test");
+        var proof=Map.of("password",secret);
+        call(session,"POST","me/export",Map.of("password","invalid-test-password"),403);
+        call(session,"POST","me/delete",proof,400);
+        call(session,"POST","me/delete",Map.of("password","invalid-test-password","confirm",true),403);
+        String challenge=access.start(ref,"account-test");
+        call(session,"POST","letters/"+ref+"/reports",null,204);
+        var draft=call(session,"POST","letters",Map.of("recipientId",recipient(session),"label","Local","content","Draft"),
+            201,UUID.randomUUID().toString());
+        var png=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,1),"png",png);
+        upload(session,draft.get("id").asString(),1,png.toByteArray(),200);
+        var result=RestClient.create().post().uri("http://localhost:"+port+"/api/v1/me/export")
+            .headers(h->h.setBearerAuth(session)).contentType(MediaType.APPLICATION_JSON).body(proof)
+            .retrieve().toEntity(byte[].class);
+        assertTrue(result.getHeaders().getCacheControl().contains("no-store"));
+        var entries=new java.util.HashMap<String,String>();
+        try(var zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(result.getBody()))) {
+            for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry())
+                entries.put(entry.getName(),new String(zip.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
+        }
+        assertTrue(entries.containsKey("complete.json"));
+        assertTrue(entries.keySet().stream().anyMatch(name->name.endsWith(".png")));
+        assertTrue(entries.get("letters/"+ref+"/letter.json").contains("private fixture"));
+        assertTrue(entries.get("contacts.json").contains("erase-recipient@example.test"));
+        assertFalse(entries.toString().contains(foreign));
+        assertFalse(entries.toString().contains(secret));
+        call(session,"POST","me/delete",Map.of("password",secret,"confirm",true),204);
+        call(session,"GET","letters",null,401);
+        assertNull(access.verify(challenge,"123456","account-test"));
+        assertEquals(0,db.sql("SELECT COUNT(*) FROM account_credentials WHERE email='erase@example.test'").query(Integer.class).single());
+        assertEquals(1,db.sql("SELECT COUNT(*) FROM media_cleanup WHERE object_key=?")
+            .param(cloud.keySet().iterator().next()).query(Integer.class).single());
+        call(other,"GET","letters/"+foreign,null,200);
+    }
+
     private String operator() {
         String staff = owner();
         db.sql("""

@@ -139,6 +139,12 @@ Mặc định dùng hộp thư giả. Để bật gửi thật, nạp biến SMT
 
 V013 thêm proof_delivery cho mã xác minh, đặt lại mật khẩu và OTP đã mã hóa. Hàng đợi chỉ gửi sau khi giao dịch tạo mã hoàn tất. Hết hạn, dùng mã hoặc thay mã sẽ vô hiệu tác vụ cũ. Thông báo phát hành mới chỉ được lên lịch gửi khi profile smtp hoạt động. Các sự kiện cũ có next_attempt rỗng không tự gửi. Worker kiểm tra trạng thái thư trước khi gửi, tối đa 5 lần với thông báo và 4 lần với mã. Không gửi lại tự động khi chưa rõ SMTP đã nhận chưa. Kiểm tra SENDING bị gián đoạn, UNKNOWN và FAILED với nhà cung cấp trước khi xử lý thủ công. Không đảm bảo nhà cung cấp chuyển đến hộp thư. Không ghi mã, nội dung thư hoặc địa chỉ vào log.
 
+### DY-15 — Quyền dữ liệu trên web
+
+Trong Hồ sơ, nhập lại mật khẩu để tải ZIP hoặc xác nhận xóa vĩnh viễn. Bản xuất gồm hồ sơ, danh bạ, lịch sử, phiên bản hiện tại của thư và tệp có thể đọc. Không đưa mật khẩu, mã đăng nhập, câu trả lời, liên kết kho tệp hoặc khóa vào ZIP. Người dùng tự giữ bản sao không mã hóa trên thiết bị riêng. Tệp complete.json ở cuối đánh dấu xuất thành công.
+
+Khi xóa, API kiểm tra mật khẩu, khóa tài khoản và thư trong giao dịch, vô hiệu phiên, xóa dữ liệu đang hoạt động, xếp hàng xóa tệp. Worker release-worker cần chạy để hoàn thành dọn Cloudinary. Bản sao của người nhận và bản sao lưu ngoài DB có thể vẫn tồn tại. Không khôi phục trực tiếp backup cũ lên hệ thống đang hoạt động. Trước beta cần quy trình đối chiếu yêu cầu xóa và thu hồi, thời hạn giữ backup và địa chỉ tiếp nhận khiếu nại.
+
 <a id="flows"></a>
 ## 2. Phạm vi và các quyết định sản phẩm
 
@@ -403,3 +409,4 @@ Tham khảo [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.o
 | 31/12/2026 | DY-10 web người gửi | Typecheck, build, Playwright và OwnerApiTest 9/9 qua. Thử thêm, sửa, xóa liên hệ, chọn OTP và xác nhận xóa nháp. | OTP cần dịch vụ gửi email. Tiếp theo giao diện hỗ trợ. |
 | 31/12/2026 | DY-14 giao diện hỗ trợ | Typecheck, build, Playwright và OwnerApiTest 9/9. Tài khoản hỗ trợ đăng nhập ở /letters, chỉ thấy báo cáo và xác nhận tạm dừng, không thấy nội dung hoặc địa chỉ. | Chưa cấp quyền thật. Tiếp theo dịch vụ email. |
 | 31/12/2026 | DY-03/06/07 SMTP | V013, Maven 24/24 MySQL local, typecheck, build, Playwright. SMTP thật nhận một email thử về chính địa chỉ gửi. Đã kiểm tra từ chối thiếu STARTTLS, retry và hủy thông báo bằng dữ liệu giả. | Chưa xác nhận thư vào inbox hoặc chạy worker trên hosting. Tiếp theo xuất và xóa tài khoản. |
+| 31/12/2026 | DY-15 dữ liệu cá nhân | OpenAPI 30 đường dẫn, typecheck, build và Playwright tải ZIP. OwnerApiTest qua 12/12 sau sửa định vị nút nháp. Railway đã validate 13 migration. | Chỉ xóa tài khoản giả trên MySQL local. Chưa thử xóa bản sao trên kho thật. |
